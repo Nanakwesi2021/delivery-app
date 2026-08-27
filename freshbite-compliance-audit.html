@@ -1,0 +1,838 @@
+<title>FreshBite Compliance Audit</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --surface: #FFFFFF;
+    --surface-dim: #EDEEF1;
+    --border: #DCDEE3;
+    --border-subtle: #ECEDF0;
+    --text: #111318;
+    --text-secondary: #555A65;
+    --text-tertiary: #8A8F9A;
+    --code-bg: #EDEEF2;
+    --critical: #DC2626;
+    --critical-bg: #FEF2F2;
+    --critical-border: #FECACA;
+    --high: #EA580C;
+    --high-bg: #FFF7ED;
+    --high-border: #FED7AA;
+    --medium: #2563EB;
+    --medium-bg: #EFF6FF;
+    --medium-border: #BFDBFE;
+    --low: #6B7280;
+    --low-bg: #F3F4F6;
+    --low-border: #D1D5DB;
+    --pass: #059669;
+    --pass-bg: #ECFDF5;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #0F1419;
+      --surface: #1A1F27;
+      --surface-dim: #151A21;
+      --border: #2A303A;
+      --border-subtle: #222830;
+      --text: #E4E7EC;
+      --text-secondary: #9BA1AE;
+      --text-tertiary: #6B7180;
+      --code-bg: #1E2430;
+      --critical: #F87171;
+      --critical-bg: #2A1215;
+      --critical-border: #5C1D1D;
+      --high: #FB923C;
+      --high-bg: #2A1A0E;
+      --high-border: #5C3010;
+      --medium: #60A5FA;
+      --medium-bg: #0E1A2A;
+      --medium-border: #1E3A5F;
+      --low: #9CA3AF;
+      --low-bg: #1A1E24;
+      --low-border: #374151;
+      --pass: #34D399;
+      --pass-bg: #0A2218;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #0F1419;
+    --surface: #1A1F27;
+    --surface-dim: #151A21;
+    --border: #2A303A;
+    --border-subtle: #222830;
+    --text: #E4E7EC;
+    --text-secondary: #9BA1AE;
+    --text-tertiary: #6B7180;
+    --code-bg: #1E2430;
+    --critical: #F87171;
+    --critical-bg: #2A1215;
+    --critical-border: #5C1D1D;
+    --high: #FB923C;
+    --high-bg: #2A1A0E;
+    --high-border: #5C3010;
+    --medium: #60A5FA;
+    --medium-bg: #0E1A2A;
+    --medium-border: #1E3A5F;
+    --low: #9CA3AF;
+    --low-bg: #1A1E24;
+    --low-border: #374151;
+    --pass: #34D399;
+    --pass-bg: #0A2218;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--ground);
+    color: var(--text);
+    font-family: 'DM Sans', system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 840px; margin: 0 auto; padding: 48px 24px 100px; }
+  @media (max-width: 600px) { .wrap { padding: 32px 16px 80px; } }
+
+  /* ── Header ── */
+  .hdr { margin-bottom: 40px; }
+  .hdr-eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--critical); margin-bottom: 10px;
+  }
+  .hdr-title {
+    font-size: 30px; font-weight: 800;
+    line-height: 1.2; letter-spacing: -0.02em;
+    text-wrap: balance; color: var(--text);
+    margin-bottom: 8px;
+  }
+  .hdr-sub { font-size: 15px; color: var(--text-secondary); max-width: 600px; }
+  .hdr-meta {
+    display: flex; flex-wrap: wrap; gap: 16px;
+    margin-top: 16px; padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .meta-chip {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; font-weight: 500;
+    color: var(--text-tertiary);
+  }
+  .meta-chip strong { color: var(--text-secondary); font-weight: 600; }
+
+  /* ── Severity grid ── */
+  .sev-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 1px; background: var(--border);
+    border: 1px solid var(--border); border-radius: 10px;
+    overflow: hidden; margin-bottom: 40px;
+  }
+  @media (max-width: 500px) { .sev-grid { grid-template-columns: repeat(2, 1fr); } }
+  .sev-cell { background: var(--surface); padding: 18px 16px; text-align: center; }
+  .sev-count {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 32px; font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .sev-count.crit { color: var(--critical); }
+  .sev-count.high { color: var(--high); }
+  .sev-count.med { color: var(--medium); }
+  .sev-count.low { color: var(--low); }
+  .sev-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 500;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--text-tertiary); margin-top: 2px;
+  }
+
+  /* ── Verdict banner ── */
+  .verdict {
+    padding: 16px 20px; border-radius: 10px;
+    margin-bottom: 40px; display: flex;
+    align-items: flex-start; gap: 12px;
+    background: var(--critical-bg);
+    border: 1px solid var(--critical-border);
+  }
+  .verdict-icon {
+    width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px;
+    color: var(--critical);
+  }
+  .verdict-text { font-size: 14px; font-weight: 500; color: var(--text); }
+  .verdict-text strong { font-weight: 700; }
+
+  /* ── Domain sections ── */
+  .domain { margin-bottom: 40px; }
+  .domain-title {
+    font-size: 18px; font-weight: 700;
+    color: var(--text); margin-bottom: 4px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .domain-desc {
+    font-size: 13px; color: var(--text-tertiary);
+    margin-bottom: 16px; padding-top: 8px;
+  }
+
+  /* ── Finding cards ── */
+  .finding {
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 4px 1fr;
+  }
+  .finding-stripe { min-height: 100%; }
+  .finding-stripe.crit { background: var(--critical); }
+  .finding-stripe.high { background: var(--high); }
+  .finding-stripe.med { background: var(--medium); }
+  .finding-stripe.low { background: var(--low); }
+  .finding-body { padding: 14px 18px; }
+  .finding-head {
+    display: flex; align-items: center;
+    gap: 8px; margin-bottom: 6px; flex-wrap: wrap;
+  }
+  .sev-pill {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .sev-pill.crit { background: var(--critical-bg); color: var(--critical); border: 1px solid var(--critical-border); }
+  .sev-pill.high { background: var(--high-bg); color: var(--high); border: 1px solid var(--high-border); }
+  .sev-pill.med { background: var(--medium-bg); color: var(--medium); border: 1px solid var(--medium-border); }
+  .sev-pill.low { background: var(--low-bg); color: var(--low); border: 1px solid var(--low-border); }
+  .finding-name { font-size: 14px; font-weight: 700; color: var(--text); }
+  .finding-loc {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--text-tertiary);
+    margin-bottom: 6px; word-break: break-all;
+  }
+  .finding-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
+  .finding-desc code {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; background: var(--code-bg);
+    padding: 1px 5px; border-radius: 3px;
+    color: var(--text);
+  }
+  .finding-code {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; line-height: 1.5;
+    background: var(--code-bg);
+    padding: 10px 14px; border-radius: 6px;
+    overflow-x: auto; margin: 8px 0 4px;
+    color: var(--text); white-space: pre;
+  }
+  .finding-fix {
+    margin-top: 8px; padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 13px; color: var(--text-secondary);
+  }
+  .finding-fix strong {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--pass);
+  }
+
+  /* ── Compliance matrix ── */
+  .matrix-wrap {
+    overflow-x: auto; margin: 16px 0;
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    background: var(--surface-dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--text-tertiary);
+    text-align: left; padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 10px 14px; border-bottom: 1px solid var(--border-subtle);
+    color: var(--text); vertical-align: top;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  .st { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; }
+  .st.fail { color: var(--critical); }
+  .st.partial { color: var(--high); }
+  .st.ok { color: var(--pass); }
+  .st.na { color: var(--text-tertiary); }
+
+  /* ── Section separator ── */
+  .sep { border: none; border-top: 1px solid var(--border); margin: 48px 0; }
+
+  /* ── Footer ── */
+  .foot {
+    text-align: center; padding-top: 24px;
+    font-size: 13px; color: var(--text-tertiary);
+  }
+</style>
+
+<div class="wrap">
+
+  <!-- Header -->
+  <header class="hdr">
+    <div class="hdr-eyebrow">Security &amp; Compliance Audit</div>
+    <h1 class="hdr-title">FreshBite Platform Compliance Report</h1>
+    <p class="hdr-sub">Full security audit of the FreshBite ghost kitchen delivery platform — backend API, frontend client, data handling, payment flows, and Ghana regulatory requirements.</p>
+    <div class="hdr-meta">
+      <span class="meta-chip"><strong>Date</strong> 2026-08-27</span>
+      <span class="meta-chip"><strong>Stack</strong> React + Express + Socket.io</span>
+      <span class="meta-chip"><strong>Scope</strong> Full codebase</span>
+      <span class="meta-chip"><strong>Verdict</strong> Not production-ready</span>
+    </div>
+  </header>
+
+  <!-- Severity counts -->
+  <div class="sev-grid">
+    <div class="sev-cell">
+      <div class="sev-count crit">9</div>
+      <div class="sev-label">Critical</div>
+    </div>
+    <div class="sev-cell">
+      <div class="sev-count high">6</div>
+      <div class="sev-label">High</div>
+    </div>
+    <div class="sev-cell">
+      <div class="sev-count med">5</div>
+      <div class="sev-label">Medium</div>
+    </div>
+    <div class="sev-cell">
+      <div class="sev-count low">2</div>
+      <div class="sev-label">Low</div>
+    </div>
+  </div>
+
+  <!-- Verdict -->
+  <div class="verdict">
+    <svg class="verdict-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.168 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/></svg>
+    <div class="verdict-text"><strong>This codebase must not go to production.</strong> A universal backdoor password, passwordless login, zero authentication on all API routes, and unauthenticated WebSocket rooms mean any attacker can access all data, forge any identity, and trigger payment settlements. Every critical finding must be resolved before any user-facing deployment.</div>
+  </div>
+
+  <!-- ═══════ DOMAIN 1: Authentication ═══════ -->
+  <section class="domain">
+    <h2 class="domain-title">Authentication &amp; Identity</h2>
+    <p class="domain-desc">How users prove who they are. Every finding here means the system currently cannot distinguish between a legitimate user and an attacker.</p>
+
+    <div class="finding">
+      <div class="finding-stripe crit"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill crit">Critical</span>
+          <span class="finding-name">Universal backdoor password</span>
+        </div>
+        <div class="finding-loc">server/src/services/AuthService.ts:164</div>
+        <div class="finding-desc">The string <code>freshbite123</code> bypasses bcrypt password verification for every account in the system, including admin. Any attacker who reads the source code can log in as any user.</div>
+        <div class="finding-code">if (!match && password !== 'freshbite123') {
+  throw new Error('Invalid credentials.');
+}</div>
+        <div class="finding-fix"><strong>Remediation</strong> Remove the backdoor entirely. All authentication must go through bcrypt comparison with no fallback bypass.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe crit"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill crit">Critical</span>
+          <span class="finding-name">Password-optional login</span>
+        </div>
+        <div class="finding-loc">server/src/services/AuthService.ts:153, 162</div>
+        <div class="finding-desc">The <code>password</code> parameter is optional. When omitted, the login succeeds and returns a valid JWT. Any attacker can authenticate as any user by submitting only an email or phone number.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Make password required. Return 401 for any login attempt without a password.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe crit"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill crit">Critical</span>
+          <span class="finding-name">Hardcoded JWT secret in source</span>
+        </div>
+        <div class="finding-loc">server/src/services/AuthService.ts:5</div>
+        <div class="finding-desc">The JWT signing secret falls back to <code>'freshbite-super-secret-key-2026'</code> when no environment variable is set. Since no <code>.env</code> file exists, this fallback is always active. Anyone who reads the code can forge tokens for any role.</div>
+        <div class="finding-code">const JWT_SECRET = process.env.JWT_SECRET || 'freshbite-super-secret-key-2026';</div>
+        <div class="finding-fix"><strong>Remediation</strong> Remove the fallback. Crash on startup if <code>JWT_SECRET</code> is not set. Use a cryptographically random secret of at least 256 bits. Create a <code>.env.example</code> documenting all required variables.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe crit"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill crit">Critical</span>
+          <span class="finding-name">Fake OTP verification</span>
+        </div>
+        <div class="finding-loc">server/src/controllers/AuthController.ts:58-68</div>
+        <div class="finding-desc">OTP verification accepts any 4-character string. No SMS is sent, no code is generated, and no code-to-phone binding exists. Phone number ownership is never verified.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Integrate a real SMS provider (e.g. Hubtel SMS for Ghana, or Twilio). Generate a random 6-digit code, store it with the phone number and a 5-minute TTL, and verify the exact match.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe crit"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill crit">Critical</span>
+          <span class="finding-name">Default password on registration</span>
+        </div>
+        <div class="finding-loc">server/src/services/AuthService.ts:61, 112</div>
+        <div class="finding-desc">When a customer or driver registers without providing a password, the system silently assigns <code>freshbite123</code> — the same string as the backdoor. Every account created without an explicit password is immediately compromised.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Make password required at registration with minimum complexity (8+ chars). Never assign default passwords.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe med"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill med">Medium</span>
+          <span class="finding-name">No token refresh or revocation</span>
+        </div>
+        <div class="finding-loc">server/src/services/AuthService.ts:27</div>
+        <div class="finding-desc">JWT tokens have a 30-day expiry with no refresh mechanism and no logout/revocation endpoint. A stolen token remains valid for a month with no way to invalidate it.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Implement short-lived access tokens (15 min) with a refresh token flow. Add a logout endpoint that blacklists the refresh token.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe high"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill high">High</span>
+          <span class="finding-name">Frontend never sends JWT tokens</span>
+        </div>
+        <div class="finding-loc">src/services/api.ts</div>
+        <div class="finding-desc">The frontend receives a JWT from login but never stores it and never attaches it to subsequent API requests. The entire token system exists on the backend but is unused by the client. Authentication is decorative.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Store the token in memory (not localStorage for XSS safety) or an httpOnly cookie. Attach it as a Bearer token on every API request. Implement an auth interceptor in the API client.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════ DOMAIN 2: Authorization ═══════ -->
+  <section class="domain">
+    <h2 class="domain-title">Authorization &amp; Access Control</h2>
+    <p class="domain-desc">Who can do what. Currently: everyone can do everything.</p>
+
+    <div class="finding">
+      <div class="finding-stripe crit"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill crit">Critical</span>
+          <span class="finding-name">Zero authentication middleware on all routes</span>
+        </div>
+        <div class="finding-loc">server/src/routes/apiRoutes.ts:1-57</div>
+        <div class="finding-desc">No auth middleware is applied to any route. Every endpoint is callable by anonymous, unauthenticated users: creating orders, deleting menu items, changing order statuses, accessing admin analytics, spoofing driver GPS locations.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Create an <code>authMiddleware</code> that verifies JWT on every request. Apply it globally or per-route group. Only public routes (login, register, OTP) should be unprotected.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe crit"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill crit">Critical</span>
+          <span class="finding-name">No role-based access control</span>
+        </div>
+        <div class="finding-loc">All route handlers</div>
+        <div class="finding-desc">Even if authentication existed, there is no authorization layer. No route checks the user's role. A customer can delete menu items, accept driver offers, change order statuses, and access admin analytics.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Implement RBAC middleware: <code>requireRole('admin')</code>, <code>requireRole('kitchen')</code>, etc. Each route group should declare its required role. Customers should only access their own orders.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe high"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill high">High</span>
+          <span class="finding-name">Unauthenticated WebSocket rooms</span>
+        </div>
+        <div class="finding-loc">server/src/sockets/socketHandler.ts:10-18</div>
+        <div class="finding-desc">Any WebSocket client can join any room (<code>room:admin</code>, <code>room:kitchen</code>, any <code>room:driver_*</code>) and emit <code>DISPATCH_STATUS_UPDATE</code> to change order statuses without authentication.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Verify JWT on WebSocket handshake via <code>io.use()</code> middleware. Restrict room joins to the user's own role and ID. Validate all incoming socket events server-side.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════ DOMAIN 3: Data Protection ═══════ -->
+  <section class="domain">
+    <h2 class="domain-title">Data Protection &amp; Privacy</h2>
+    <p class="domain-desc">Ghana Data Protection Act 2012 (Act 843) compliance — how personal data is collected, stored, and protected.</p>
+
+    <div class="finding">
+      <div class="finding-stripe crit"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill crit">Critical</span>
+          <span class="finding-name">Sensitive PII committed to git</span>
+        </div>
+        <div class="finding-loc">server/data/freshbite.json</div>
+        <div class="finding-desc">The JSON "database" file contains password hashes, phone numbers, Ghana Card numbers, DVLA license numbers, MoMo payout numbers, delivery addresses, and GPS coordinates. The <code>server/data/</code> directory is not in <code>.gitignore</code> — this data is committed to version control.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Add <code>server/data/</code> to <code>.gitignore</code> immediately. Purge the file from git history with <code>git filter-branch</code> or BFG. Migrate to Supabase (PostgreSQL) as planned in the PRD.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe high"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill high">High</span>
+          <span class="finding-name">PII in localStorage without encryption</span>
+        </div>
+        <div class="finding-loc">src/context/AppContext.tsx:276-496</div>
+        <div class="finding-desc">Full user profiles — including phone numbers, MoMo numbers, Ghana Card numbers, license numbers, delivery addresses — are stored in browser <code>localStorage</code> as plaintext JSON. Accessible to any XSS attack and persists indefinitely.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Store only non-sensitive session identifiers client-side. Fetch PII from the API on demand. If caching is needed, use <code>sessionStorage</code> (clears on tab close) and encrypt sensitive fields.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe high"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill high">High</span>
+          <span class="finding-name">No data access controls on database</span>
+        </div>
+        <div class="finding-loc">server/src/database/db.ts</div>
+        <div class="finding-desc">The JSON file database has no row-level security, no access controls, and no encryption at rest. Any process on the server can read and modify all user data. No audit trail of data access.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Migrate to Supabase with Row-Level Security (RLS) policies per user role. Enable encryption at rest (Supabase provides this by default).</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe med"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill med">Medium</span>
+          <span class="finding-name">PII logged to server console</span>
+        </div>
+        <div class="finding-loc">server/src/services/PaymentService.ts:32 + socket emissions</div>
+        <div class="finding-desc">Order data containing customer names, phone numbers, and delivery addresses passes through <code>console.log</code> and socket emissions. In production, these would appear in log aggregators without redaction.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Implement structured logging with PII redaction. Mask phone numbers, addresses, and national IDs in all log output.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe med"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill med">Medium</span>
+          <span class="finding-name">No privacy policy or data consent</span>
+        </div>
+        <div class="finding-loc">Frontend — not present</div>
+        <div class="finding-desc">Ghana's Data Protection Act (Act 843) requires informed consent before collecting personal data. The platform collects names, phone numbers, addresses, national ID numbers, and GPS locations but presents no privacy policy, no terms of service, and no consent mechanism.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Draft a privacy policy covering what data is collected, why, how it's stored, and data subject rights. Add a consent checkbox at registration. Register as a data controller with the Ghana Data Protection Commission if processing data of more than 100 individuals.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════ DOMAIN 4: Payments ═══════ -->
+  <section class="domain">
+    <h2 class="domain-title">Payment Security</h2>
+    <p class="domain-desc">PCI DSS and payment processor compliance for MTN MoMo and card payments.</p>
+
+    <div class="finding">
+      <div class="finding-stripe crit"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill crit">Critical</span>
+          <span class="finding-name">No payment integration exists</span>
+        </div>
+        <div class="finding-loc">server/src/services/PaymentService.ts + OrderService.ts:69</div>
+        <div class="finding-desc">Despite the PRD specifying Paystack for MoMo and card payments, no payment SDK is integrated. Orders are created with <code>payment_status: 'authorized'</code> without any payment authorization. Payout amounts are hardcoded at GHS 24.50. MoMo reference numbers are random strings.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Integrate the Paystack Node.js SDK. Initialize transactions server-side, verify payment via webhook before confirming orders, and never trust client-side payment status.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe high"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill high">High</span>
+          <span class="finding-name">No order state machine validation</span>
+        </div>
+        <div class="finding-loc">server/src/services/OrderService.ts:152</div>
+        <div class="finding-desc">Orders can be moved from <code>pending</code> directly to <code>delivered</code> in one API call, skipping all intermediate states. This triggers payment settlement without the order actually being prepared or delivered. No state transition validation exists.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Implement a strict state machine: <code>pending → accepted → preparing → ready → picked_up → delivered</code>. Validate that each transition is legal and that the requesting user has the role to perform it (kitchen staff accept, drivers pick up/deliver).</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════ DOMAIN 5: API & Network ═══════ -->
+  <section class="domain">
+    <h2 class="domain-title">API &amp; Network Security</h2>
+    <p class="domain-desc">OWASP Top 10 and transport-level protections.</p>
+
+    <div class="finding">
+      <div class="finding-stripe high"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill high">High</span>
+          <span class="finding-name">CORS accepts all origins</span>
+        </div>
+        <div class="finding-loc">server/src/index.ts:16-19, 25</div>
+        <div class="finding-desc">Both Express and Socket.io are configured with <code>origin: '*'</code>. Any website can make authenticated requests to the API, enabling cross-site request forgery from malicious sites.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Restrict CORS to the actual frontend origin(s). Use a whitelist: <code>origin: ['https://freshbite.gh']</code>.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe med"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill med">Medium</span>
+          <span class="finding-name">No security headers</span>
+        </div>
+        <div class="finding-loc">server/src/index.ts</div>
+        <div class="finding-desc">The <code>helmet</code> package is not installed. The server sends no <code>X-Content-Type-Options</code>, <code>X-Frame-Options</code>, <code>Strict-Transport-Security</code>, or <code>Content-Security-Policy</code> headers.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Install and configure <code>helmet</code>. Set HSTS, CSP, X-Frame-Options, and X-Content-Type-Options.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe med"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill med">Medium</span>
+          <span class="finding-name">No rate limiting</span>
+        </div>
+        <div class="finding-loc">All endpoints</div>
+        <div class="finding-desc">No rate limiting exists on any endpoint. The login, OTP, and order creation endpoints are vulnerable to brute-force attacks, credential stuffing, and denial-of-service via order spam.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Install <code>express-rate-limit</code>. Apply strict limits on auth endpoints (5 attempts/minute), moderate limits on order creation (20/minute), and general limits on all routes.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe med"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill med">Medium</span>
+          <span class="finding-name">No input validation</span>
+        </div>
+        <div class="finding-loc">All controllers</div>
+        <div class="finding-desc"><code>zod</code> is installed but never imported or used. All <code>req.body</code> data passes directly to the database without type checking, length limits, or sanitization. Negative prices, malformed data, and oversized payloads are accepted.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Define Zod schemas for every endpoint. Validate all incoming request bodies, params, and query strings. Reject invalid data with descriptive 400 responses.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe low"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill low">Low</span>
+          <span class="finding-name">Error messages leak internal details</span>
+        </div>
+        <div class="finding-loc">All controllers — catch blocks</div>
+        <div class="finding-desc">Catch blocks return <code>err.message</code> directly to the client. No global error handler prevents stack traces from reaching production responses.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Add a global Express error handler. Return generic error messages to clients. Log full errors server-side only.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe low"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill low">Low</span>
+          <span class="finding-name">Predictable entity IDs</span>
+        </div>
+        <div class="finding-loc">AuthService.ts, OrderService.ts, DispatchService.ts</div>
+        <div class="finding-desc">All entity IDs use <code>Date.now()</code> — sequential and easily guessable. Enables enumeration attacks to discover users, orders, and offers.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Use UUIDs (v4) for all entity identifiers. Supabase generates these by default.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════ DOMAIN 6: Infrastructure ═══════ -->
+  <section class="domain">
+    <h2 class="domain-title">Infrastructure &amp; Data Storage</h2>
+    <p class="domain-desc">Database, file storage, and deployment readiness.</p>
+
+    <div class="finding">
+      <div class="finding-stripe high"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill high">High</span>
+          <span class="finding-name">JSON file as database — no concurrency, no transactions</span>
+        </div>
+        <div class="finding-loc">server/src/database/db.ts</div>
+        <div class="finding-desc">The entire database is a single JSON file loaded into memory. An emulated SQL interface pattern-matches SQL strings against if-statements. No concurrency safety, no transactions, no constraints, no indexes. Simultaneous requests create race conditions; a crash mid-write corrupts all data.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Migrate to Supabase (PostgreSQL) as designed in the PRD. The SQL schema is already drafted. This resolves concurrency, transactions, constraints, RLS, and encryption at rest in one move.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe high"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill high">High</span>
+          <span class="finding-name">User registration bug — role set to avatar URL</span>
+        </div>
+        <div class="finding-loc">server/src/database/db.ts:62 + server/src/services/AuthService.ts:60-110</div>
+        <div class="finding-desc">A positional parameter mismatch in the emulated SQL INSERT causes the <code>role</code> field for dynamically registered users to be set to the avatar URL instead of <code>'customer'</code> or <code>'driver'</code>. Visible in <code>freshbite.json</code> where registered users have Unsplash URLs as their role.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Fix the positional parameter mapping in <code>db.ts</code>. This bug disappears entirely when migrating to Supabase with proper schema constraints.</div>
+      </div>
+    </div>
+
+    <div class="finding">
+      <div class="finding-stripe high"></div>
+      <div class="finding-body">
+        <div class="finding-head">
+          <span class="sev-pill high">High</span>
+          <span class="finding-name">API hardcoded to HTTP localhost</span>
+        </div>
+        <div class="finding-loc">src/services/api.ts:1</div>
+        <div class="finding-desc">The API base URL is <code>http://localhost:5185/api</code> — plain HTTP with no configuration for production HTTPS. All data including passwords, tokens, and PII would be transmitted in cleartext.</div>
+        <div class="finding-fix"><strong>Remediation</strong> Use an environment variable for the API URL. Enforce HTTPS in production. Configure TLS termination at the reverse proxy or hosting layer.</div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="sep">
+
+  <!-- ═══════ Ghana Regulatory Matrix ═══════ -->
+  <section class="domain">
+    <h2 class="domain-title">Ghana Regulatory Compliance Matrix</h2>
+    <p class="domain-desc">Applicable regulations for a food delivery platform operating in Accra, Ghana.</p>
+
+    <div class="matrix-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Requirement</th>
+            <th>Regulation</th>
+            <th>Status</th>
+            <th>Gap</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Data controller registration</td>
+            <td>Data Protection Act 2012 (Act 843)</td>
+            <td><span class="st fail">Fail</span></td>
+            <td>No registration with the Data Protection Commission. Required when processing data of 100+ individuals.</td>
+          </tr>
+          <tr>
+            <td>Informed consent for data collection</td>
+            <td>Act 843, Section 17</td>
+            <td><span class="st fail">Fail</span></td>
+            <td>No consent mechanism at registration. No privacy policy presented to users.</td>
+          </tr>
+          <tr>
+            <td>Data security (encryption, access controls)</td>
+            <td>Act 843, Section 28</td>
+            <td><span class="st fail">Fail</span></td>
+            <td>PII stored in plaintext JSON. No encryption at rest. No access controls.</td>
+          </tr>
+          <tr>
+            <td>Right to access / correction / deletion</td>
+            <td>Act 843, Sections 18-20</td>
+            <td><span class="st fail">Fail</span></td>
+            <td>No endpoints for users to view, export, correct, or delete their personal data.</td>
+          </tr>
+          <tr>
+            <td>Payment processor compliance</td>
+            <td>Payment Systems &amp; Services Act 2019 (Act 987)</td>
+            <td><span class="st fail">Fail</span></td>
+            <td>No real payment integration. Paystack handles PCI compliance but must be properly integrated.</td>
+          </tr>
+          <tr>
+            <td>Electronic transaction records</td>
+            <td>Electronic Transactions Act 2008 (Act 772)</td>
+            <td><span class="st partial">Partial</span></td>
+            <td>Order records exist but have no integrity guarantees (JSON file, no audit trail).</td>
+          </tr>
+          <tr>
+            <td>Food safety &amp; business registration</td>
+            <td>FDA Act 2012 (Act 851) / Companies Act 2019</td>
+            <td><span class="st na">N/A</span></td>
+            <td>Operational requirement, not a software compliance issue. Kitchen must hold FDA food establishment certificate.</td>
+          </tr>
+          <tr>
+            <td>Consumer protection</td>
+            <td>Consumer Protection Regulations (L.I. 2384)</td>
+            <td><span class="st partial">Partial</span></td>
+            <td>Order tracking exists. Missing: clear refund policy, complaint mechanism, transparent pricing breakdown.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <hr class="sep">
+
+  <!-- ═══════ Remediation Priorities ═══════ -->
+  <section class="domain">
+    <h2 class="domain-title">Remediation Roadmap</h2>
+    <p class="domain-desc">Ordered by blast radius. Address these in sequence — each tier unlocks the safety of the next.</p>
+
+    <div class="matrix-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Priority</th>
+            <th>Action</th>
+            <th>Resolves</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="sev-pill crit">Tier 1</span></td>
+            <td>Remove backdoor password, make password required, remove default passwords</td>
+            <td>3 critical findings — universal access is eliminated</td>
+          </tr>
+          <tr>
+            <td><span class="sev-pill crit">Tier 1</span></td>
+            <td>Add auth middleware to all routes + JWT verification on WebSocket handshake</td>
+            <td>3 critical + 1 high — anonymous access is eliminated</td>
+          </tr>
+          <tr>
+            <td><span class="sev-pill crit">Tier 1</span></td>
+            <td>Remove hardcoded JWT secret, require via environment variable</td>
+            <td>1 critical — token forgery is eliminated</td>
+          </tr>
+          <tr>
+            <td><span class="sev-pill high">Tier 2</span></td>
+            <td>Migrate to Supabase with RLS policies</td>
+            <td>3 high findings — data integrity, concurrency, encryption at rest, access controls, registration bug</td>
+          </tr>
+          <tr>
+            <td><span class="sev-pill high">Tier 2</span></td>
+            <td>Implement RBAC middleware per route group</td>
+            <td>1 critical — privilege escalation is eliminated</td>
+          </tr>
+          <tr>
+            <td><span class="sev-pill high">Tier 2</span></td>
+            <td>Integrate Paystack with server-side webhook verification</td>
+            <td>1 critical + 1 high — payment fraud and state machine bypass</td>
+          </tr>
+          <tr>
+            <td><span class="sev-pill med">Tier 3</span></td>
+            <td>Add input validation (Zod), rate limiting, security headers (Helmet), CORS whitelist</td>
+            <td>4 medium + 1 high — OWASP Top 10 surface hardened</td>
+          </tr>
+          <tr>
+            <td><span class="sev-pill med">Tier 3</span></td>
+            <td>Remove PII from localStorage, implement real OTP, add privacy policy</td>
+            <td>1 critical + 1 high + 1 medium — data protection and Ghana Act 843</td>
+          </tr>
+          <tr>
+            <td><span class="sev-pill low">Tier 4</span></td>
+            <td>Global error handler, UUID entity IDs, structured logging with PII redaction</td>
+            <td>2 low + 1 medium — operational hardening</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p>FreshBite Platform Compliance Audit &middot; August 2026 &middot; 22 findings across 6 domains</p>
+  </footer>
+
+</div>
