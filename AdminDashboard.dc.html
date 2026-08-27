@@ -1,0 +1,267 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap">
+  <style>
+    body { margin: 0; font-family: 'Outfit', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    a { color: #000; } a:hover { color: #333; }
+    @keyframes liveDot { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  </style>
+</helmet>
+
+<div style="width: 1440px; height: 900px; background: #F6F6F6; display: flex; overflow: hidden;">
+
+  <!-- Sidebar -->
+  <div style="width: 220px; background: #000; padding: 24px 0; display: flex; flex-direction: column; flex-shrink: 0;">
+    <div style="padding: 0 20px 32px; display: flex; align-items: center; gap: 8px;">
+      <div style="width: 32px; height: 32px; background: #FFF; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+        <svg width="16" height="16" viewBox="0 0 56 56" fill="none">
+          <path d="M18 8v12M14 8v8a4 4 0 004 4h0a4 4 0 004-4V8M18 20v20" stroke="#000" stroke-width="3" stroke-linecap="round"/>
+          <path d="M36 44c-5.5 0-10-4.5-10-10 0-8 6-14 10-18 4 4 10 10 10 18 0 5.5-4.5 10-10 10z" fill="#000"/>
+        </svg>
+      </div>
+      <span style="font-size: 17px; font-weight: 800; color: #FFF;">FreshBite</span>
+    </div>
+
+    <div style="flex: 1;">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 10px 20px; background: rgba(255,255,255,0.08); margin-bottom: 1px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        <span style="font-size: 14px; font-weight: 600; color: #FFF;">Live Operations</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 10px 20px; margin-bottom: 1px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span style="font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.35);">Menu Manager</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 10px 20px; margin-bottom: 1px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+        <span style="font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.35);">Drivers</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 10px 20px; margin-bottom: 1px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-linecap="round"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+        <span style="font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.35);">Analytics</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 10px 20px; margin-bottom: 1px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span style="font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.35);">Customers</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 10px 20px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/></svg>
+        <span style="font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.35);">Settings</span>
+      </div>
+    </div>
+
+    <div style="padding: 16px 20px; border-top: 1px solid rgba(255,255,255,0.06);">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="width: 32px; height: 32px; border-radius: 50%; background: #FFF; display: flex; align-items: center; justify-content: center;">
+          <span style="font-size: 12px; font-weight: 700; color: #000;">BA</span>
+        </div>
+        <div>
+          <p style="font-size: 13px; font-weight: 600; color: #FFF; margin: 0;">Barnabas A.</p>
+          <p style="font-size: 11px; color: rgba(255,255,255,0.35); margin: 1px 0 0 0;">Admin</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+
+    <!-- Top bar -->
+    <div style="padding: 16px 28px; background: #FFF; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #F0F0F0;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <h1 style="font-size: 22px; font-weight: 800; color: #000; margin: 0;">Live Operations</h1>
+        <div style="display: flex; align-items: center; gap: 5px; padding: 4px 10px; background: #000; border-radius: 100px;">
+          <div style="width: 5px; height: 5px; border-radius: 50%; background: #06C167; animation: liveDot 1.5s ease-in-out infinite;"></div>
+          <span style="font-size: 11px; font-weight: 600; color: #FFF;">Live</span>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #F6F6F6; border-radius: 100px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ABABAB" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span style="font-size: 13px; color: #ABABAB;">Search orders, drivers...</span>
+        </div>
+        <div style="width: 36px; height: 36px; border-radius: 50%; background: #F6F6F6; display: flex; align-items: center; justify-content: center; position: relative;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/></svg>
+          <div style="position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #000; border: 2px solid #FFF;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI cards -->
+    <div style="padding: 20px 28px; display: flex; gap: 12px;">
+      <div style="flex: 1; padding: 20px; background: #FFF; border-radius: 12px;">
+        <p style="font-size: 13px; color: #ABABAB; margin: 0;">Active Orders</p>
+        <p style="font-size: 32px; font-weight: 800; color: #000; margin: 4px 0 0 0;">12</p>
+        <p style="font-size: 12px; color: #06C167; margin: 6px 0 0 0; font-weight: 600;">+3 from last hour</p>
+      </div>
+      <div style="flex: 1; padding: 20px; background: #FFF; border-radius: 12px;">
+        <p style="font-size: 13px; color: #ABABAB; margin: 0;">Avg. Prep Time</p>
+        <p style="font-size: 32px; font-weight: 800; color: #000; margin: 4px 0 0 0;">18m</p>
+        <p style="font-size: 12px; color: #06C167; margin: 6px 0 0 0; font-weight: 600;">2m faster than avg</p>
+      </div>
+      <div style="flex: 1; padding: 20px; background: #FFF; border-radius: 12px;">
+        <p style="font-size: 13px; color: #ABABAB; margin: 0;">Today's Revenue</p>
+        <p style="font-size: 32px; font-weight: 800; color: #000; margin: 4px 0 0 0;">GHS 4,280</p>
+        <p style="font-size: 12px; color: #06C167; margin: 6px 0 0 0; font-weight: 600;">+12% vs yesterday</p>
+      </div>
+      <div style="flex: 1; padding: 20px; background: #FFF; border-radius: 12px;">
+        <p style="font-size: 13px; color: #ABABAB; margin: 0;">Online Drivers</p>
+        <p style="font-size: 32px; font-weight: 800; color: #000; margin: 4px 0 0 0;">8</p>
+        <p style="font-size: 12px; color: #ABABAB; margin: 6px 0 0 0;">5 delivering, 3 available</p>
+      </div>
+    </div>
+
+    <!-- Map + Orders -->
+    <div style="flex: 1; padding: 0 28px 24px; display: flex; gap: 12px; min-height: 0;">
+
+      <!-- Map -->
+      <div style="flex: 1; background: #E8E4DF; border-radius: 12px; overflow: hidden; position: relative;">
+        <div style="position: absolute; inset: 0; background-image: linear-gradient(rgba(0,0,0,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.025) 1px, transparent 1px); background-size: 50px 50px;"></div>
+        <div style="position: absolute; top: 0; bottom: 0; left: 200px; width: 24px; background: rgba(255,255,255,0.7);"></div>
+        <div style="position: absolute; left: 0; right: 0; top: 200px; height: 24px; background: rgba(255,255,255,0.7);"></div>
+        <div style="position: absolute; top: 0; bottom: 0; left: 400px; width: 18px; background: rgba(255,255,255,0.5);"></div>
+        <div style="position: absolute; left: 0; right: 0; top: 100px; height: 14px; background: rgba(255,255,255,0.4);"></div>
+
+        <!-- Kitchen -->
+        <div style="position: absolute; top: 175px; left: 270px;">
+          <div style="width: 44px; height: 44px; border-radius: 50%; background: #000; display: flex; align-items: center; justify-content: center; border: 3px solid #FFF; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+          </div>
+        </div>
+
+        <!-- Drivers -->
+        <div style="position: absolute; top: 130px; left: 170px;">
+          <div style="width: 28px; height: 28px; border-radius: 50%; background: #000; border: 2px solid #FFF; box-shadow: 0 2px 6px rgba(0,0,0,0.2);"></div>
+        </div>
+        <div style="position: absolute; top: 250px; left: 340px;">
+          <div style="width: 28px; height: 28px; border-radius: 50%; background: #000; border: 2px solid #FFF; box-shadow: 0 2px 6px rgba(0,0,0,0.2);"></div>
+        </div>
+        <div style="position: absolute; top: 90px; left: 410px;">
+          <div style="width: 28px; height: 28px; border-radius: 50%; background: #545454; border: 2px solid #FFF; box-shadow: 0 2px 6px rgba(0,0,0,0.2);"></div>
+        </div>
+        <div style="position: absolute; top: 310px; left: 140px;">
+          <div style="width: 28px; height: 28px; border-radius: 50%; background: #000; border: 2px solid #FFF; box-shadow: 0 2px 6px rgba(0,0,0,0.2);"></div>
+        </div>
+        <div style="position: absolute; top: 280px; left: 490px;">
+          <div style="width: 28px; height: 28px; border-radius: 50%; background: #ABABAB; border: 2px solid #FFF; box-shadow: 0 2px 6px rgba(0,0,0,0.2);"></div>
+        </div>
+
+        <!-- Legend -->
+        <div style="position: absolute; bottom: 12px; left: 12px; padding: 10px 14px; background: #FFF; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+          <div style="display: flex; gap: 14px;">
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <div style="width: 8px; height: 8px; border-radius: 50%; background: #000;"></div>
+              <span style="font-size: 11px; color: #545454; font-weight: 500;">Active</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <div style="width: 8px; height: 8px; border-radius: 50%; background: #545454;"></div>
+              <span style="font-size: 11px; color: #545454; font-weight: 500;">Delivering</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <div style="width: 8px; height: 8px; border-radius: 50%; background: #ABABAB;"></div>
+              <span style="font-size: 11px; color: #545454; font-weight: 500;">Offline</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Orders panel -->
+      <div style="width: 360px; background: #FFF; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+          <h3 style="font-size: 16px; font-weight: 700; color: #000; margin: 0;">Recent Orders</h3>
+          <span style="font-size: 13px; font-weight: 600; color: #000; text-decoration: underline;">View all</span>
+        </div>
+
+        <div style="flex: 1; overflow-y: auto;">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; margin-bottom: 4px; background: #F6F6F6;">
+            <div style="width: 6px; height: 36px; border-radius: 3px; background: #000; flex-shrink: 0;"></div>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 13px; font-weight: 700; color: #000;">#FB-2851</span>
+                <div style="padding: 2px 8px; background: #000; border-radius: 100px;">
+                  <span style="font-size: 10px; font-weight: 700; color: #FFF;">PREPARING</span>
+                </div>
+              </div>
+              <p style="font-size: 12px; color: #ABABAB; margin: 2px 0 0 0;">2x Burger, 1x Fries &middot; GHS 115</p>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; margin-bottom: 4px; background: #F6F6F6;">
+            <div style="width: 6px; height: 36px; border-radius: 3px; background: #545454; flex-shrink: 0;"></div>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 13px; font-weight: 700; color: #000;">#FB-2850</span>
+                <div style="padding: 2px 8px; background: #545454; border-radius: 100px;">
+                  <span style="font-size: 10px; font-weight: 700; color: #FFF;">DELIVERING</span>
+                </div>
+              </div>
+              <p style="font-size: 12px; color: #ABABAB; margin: 2px 0 0 0;">1x Wrap, 2x Smoothie &middot; GHS 75</p>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; margin-bottom: 4px;">
+            <div style="width: 6px; height: 36px; border-radius: 3px; background: #000; flex-shrink: 0;"></div>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 13px; font-weight: 700; color: #000;">#FB-2849</span>
+                <div style="padding: 2px 8px; background: #000; border-radius: 100px;">
+                  <span style="font-size: 10px; font-weight: 700; color: #FFF;">NEW</span>
+                </div>
+              </div>
+              <p style="font-size: 12px; color: #ABABAB; margin: 2px 0 0 0;">3x Burger &middot; GHS 135</p>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; margin-bottom: 4px;">
+            <div style="width: 6px; height: 36px; border-radius: 3px; background: #545454; flex-shrink: 0;"></div>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 13px; font-weight: 700; color: #000;">#FB-2848</span>
+                <div style="padding: 2px 8px; background: #545454; border-radius: 100px;">
+                  <span style="font-size: 10px; font-weight: 700; color: #FFF;">DELIVERING</span>
+                </div>
+              </div>
+              <p style="font-size: 12px; color: #ABABAB; margin: 2px 0 0 0;">1x Burger, 1x Fries &middot; GHS 70</p>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; margin-bottom: 4px; opacity: 0.4;">
+            <div style="width: 6px; height: 36px; border-radius: 3px; background: #E0E0E0; flex-shrink: 0;"></div>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 13px; font-weight: 700; color: #000;">#FB-2847</span>
+                <div style="padding: 2px 8px; background: #F0F0F0; border-radius: 100px;">
+                  <span style="font-size: 10px; font-weight: 700; color: #ABABAB;">DELIVERED</span>
+                </div>
+              </div>
+              <p style="font-size: 12px; color: #ABABAB; margin: 2px 0 0 0;">2x Burger, 1x Smoothie &middot; GHS 95</p>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; opacity: 0.4;">
+            <div style="width: 6px; height: 36px; border-radius: 3px; background: #E0E0E0; flex-shrink: 0;"></div>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 13px; font-weight: 700; color: #000;">#FB-2846</span>
+                <div style="padding: 2px 8px; background: #F0F0F0; border-radius: 100px;">
+                  <span style="font-size: 10px; font-weight: 700; color: #ABABAB;">DELIVERED</span>
+                </div>
+              </div>
+              <p style="font-size: 12px; color: #ABABAB; margin: 2px 0 0 0;">3x Wrap, 2x Smoothie &middot; GHS 145</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</x-dc>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "artboards": [
+    { "file": "DriverMain.dc.html", "x": 0, "y": 0, "w": 375, "h": 812, "title": "1. Home / Go Online" },
+    { "file": "DriverJobOffer.dc.html", "x": 475, "y": 0, "w": 375, "h": 812, "title": "2. Job Offer" },
+    { "file": "DriverActiveDelivery.dc.html", "x": 950, "y": 0, "w": 375, "h": 812, "title": "3. Active Delivery" }
+  ],
+  "annotations": [
+    { "id": "driver-flow", "x": 0, "y": -100, "w": 600, "text": "FreshBite Driver App\nHigh-contrast dark theme for sunlight readability and one-handed operation" }
+  ],
+  "launch": { "view": "canvas" }
+}

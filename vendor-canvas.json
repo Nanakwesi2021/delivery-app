@@ -1,0 +1,10 @@
+{
+  "artboards": [
+    { "file": "VendorMain.dc.html", "x": 0, "y": 0, "w": 375, "h": 812, "title": "1. New Orders Queue" },
+    { "file": "VendorPreparing.dc.html", "x": 475, "y": 0, "w": 375, "h": 812, "title": "2. Preparing Orders" }
+  ],
+  "annotations": [
+    { "id": "vendor-flow", "x": 0, "y": -100, "w": 500, "text": "FreshBite Vendor (Ghost Kitchen) App\nOptimized for speed and readability in busy kitchen environments" }
+  ],
+  "launch": { "view": "canvas" }
+}

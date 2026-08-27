@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap">
+  <style>
+    body { margin: 0; font-family: 'Outfit', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    a { color: #000; } a:hover { color: #333; }
+  </style>
+</helmet>
+
+<div style="width: 375px; height: 812px; background: #000; position: relative; overflow: hidden; border-radius: 40px;">
+
+  <!-- Map -->
+  <div style="position: absolute; inset: 0; background: #1a1a1a;">
+    <div style="position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px); background-size: 40px 40px;"></div>
+    <div style="position: absolute; top: 0; bottom: 0; left: 80px; width: 20px; background: rgba(255,255,255,0.04);"></div>
+    <div style="position: absolute; left: 0; right: 0; top: 200px; height: 20px; background: rgba(255,255,255,0.04);"></div>
+    <div style="position: absolute; top: 0; bottom: 0; left: 220px; width: 14px; background: rgba(255,255,255,0.03);"></div>
+    <div style="position: absolute; left: 0; right: 0; top: 350px; height: 14px; background: rgba(255,255,255,0.03);"></div>
+
+    <svg style="position: absolute; inset: 0; width: 100%; height: 100%;" viewBox="0 0 375 500">
+      <path d="M190 380 Q190 300 220 250 Q260 200 280 160 Q290 120 310 100" fill="none" stroke="#FFF" stroke-width="4" stroke-dasharray="10 6" stroke-linecap="round"/>
+    </svg>
+
+    <!-- Driver -->
+    <div style="position: absolute; top: 350px; left: 174px;">
+      <div style="width: 22px; height: 22px; border-radius: 50%; background: #FFF; border: 3px solid #000; box-shadow: 0 4px 12px rgba(0,0,0,0.5);"></div>
+    </div>
+
+    <!-- Destination -->
+    <div style="position: absolute; top: 72px; left: 294px;">
+      <div style="width: 36px; height: 36px; border-radius: 8px; background: #FFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(0,0,0,0.3);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="#000" stroke="none"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+      </div>
+    </div>
+
+    <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 320px; background: linear-gradient(transparent, rgba(0,0,0,0.95) 70%);"></div>
+  </div>
+
+  <!-- Top bar -->
+  <div style="position: relative; z-index: 2; padding: 50px 16px 0; display: flex; justify-content: space-between; align-items: center;">
+    <div style="padding: 8px 14px; background: rgba(255,255,255,0.1); border-radius: 100px;">
+      <span style="font-size: 13px; font-weight: 700; color: #FFF;">#FB-2847</span>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <div style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nav instruction -->
+  <div style="position: relative; z-index: 2; margin: 16px 16px 0; padding: 14px 18px; background: #FFF; border-radius: 12px; display: flex; align-items: center; gap: 12px;">
+    <div style="width: 40px; height: 40px; border-radius: 8px; background: #000; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="#FFF" stroke="none"><path d="M9 5l7 7-7 7V5z"/></svg>
+    </div>
+    <div>
+      <p style="font-size: 13px; color: #ABABAB; margin: 0;">In 200m</p>
+      <p style="font-size: 17px; font-weight: 700; color: #000; margin: 2px 0 0 0;">Turn right on Oxford St</p>
+    </div>
+  </div>
+
+  <!-- Bottom panel -->
+  <div style="position: absolute; bottom: 0; left: 0; right: 0; z-index: 2; padding: 20px 16px 32px; background: #000; border-top: 1px solid rgba(255,255,255,0.06);">
+
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <div style="padding: 6px 12px; background: rgba(255,255,255,0.08); border-radius: 100px;">
+        <span style="font-size: 12px; font-weight: 700; color: #FFF;">PICKED UP</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span style="font-size: 14px; font-weight: 600; color: #FFF;">8 min away</span>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 12px; padding: 14px; background: rgba(255,255,255,0.04); border-radius: 12px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.06);">
+      <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="#FFF" stroke="none"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+      </div>
+      <div style="flex: 1;">
+        <p style="font-size: 14px; font-weight: 600; color: #FFF; margin: 0;">12 Oxford Street, Osu</p>
+        <p style="font-size: 12px; color: rgba(255,255,255,0.4); margin: 2px 0 0 0;">Barnabas A. &middot; 024 *** ***8</p>
+      </div>
+      <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3"/></svg>
+      </div>
+    </div>
+
+    <div style="width: 100%; padding: 18px 0; background: #FFF; border-radius: 8px; text-align: center; font-size: 16px; font-weight: 700; color: #000;">
+      Confirm delivery
+    </div>
+  </div>
+</div>
+
+</x-dc>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap">
+  <style>
+    body { margin: 0; font-family: 'Outfit', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    a { color: #000; } a:hover { color: #333; }
+    @keyframes breathe { 0%,100%{box-shadow:0 0 0 0 rgba(6,193,103,0.4)} 50%{box-shadow:0 0 0 14px rgba(6,193,103,0)} }
+  </style>
+</helmet>
+
+<div style="width: 375px; height: 812px; background: #000; position: relative; overflow: hidden; border-radius: 40px;">
+
+  <!-- Map -->
+  <div style="position: absolute; inset: 0; background: #1a1a1a;">
+    <div style="position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px); background-size: 40px 40px;"></div>
+    <div style="position: absolute; top: 0; bottom: 0; left: 140px; width: 18px; background: rgba(255,255,255,0.04);"></div>
+    <div style="position: absolute; left: 0; right: 0; top: 300px; height: 18px; background: rgba(255,255,255,0.04);"></div>
+    <div style="position: absolute; top: 0; bottom: 0; left: 250px; width: 14px; background: rgba(255,255,255,0.03);"></div>
+    <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 380px; background: linear-gradient(transparent, #000 80%);"></div>
+  </div>
+
+  <div style="height: 50px; position: relative; z-index: 2;"></div>
+
+  <!-- Top bar -->
+  <div style="padding: 0 16px; position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center;">
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <div style="width: 40px; height: 40px; border-radius: 50%; background: #FFF; display: flex; align-items: center; justify-content: center;">
+        <span style="font-size: 14px; font-weight: 700; color: #000;">KA</span>
+      </div>
+      <div>
+        <p style="font-size: 15px; font-weight: 700; color: #FFF; margin: 0;">Kwame A.</p>
+        <div style="display: flex; align-items: center; gap: 4px;">
+          <div style="padding: 1px 5px; background: #FFF; border-radius: 3px;">
+            <span style="font-size: 10px; color: #000; font-weight: 700;">4.9</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+    </div>
+  </div>
+
+  <!-- GPS dot -->
+  <div style="position: absolute; top: 280px; left: 170px; z-index: 2;">
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #06C167; border: 3px solid #FFF; animation: breathe 2s ease-in-out infinite;"></div>
+  </div>
+
+  <!-- Go Online button -->
+  <div style="position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; margin-top: 140px;">
+    <div style="width: 160px; height: 160px; border-radius: 50%; background: rgba(6,193,103,0.06); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(6,193,103,0.12);">
+      <div style="width: 120px; height: 120px; border-radius: 50%; background: #FFF; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 8px 32px rgba(255,255,255,0.1);">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg>
+        <span style="font-size: 13px; font-weight: 800; color: #000; margin-top: 2px; text-transform: uppercase; letter-spacing: 1px;">Online</span>
+      </div>
+    </div>
+    <p style="font-size: 13px; color: rgba(255,255,255,0.3); margin: 12px 0 0 0;">Tap to go offline</p>
+  </div>
+
+  <!-- Bottom earnings -->
+  <div style="position: absolute; bottom: 40px; left: 0; right: 0; padding: 0 16px; z-index: 2;">
+    <div style="padding: 20px; background: rgba(255,255,255,0.06); border-radius: 16px; border: 1px solid rgba(255,255,255,0.08); margin-bottom: 12px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <span style="font-size: 14px; color: rgba(255,255,255,0.4);">Today's earnings</span>
+        <span style="font-size: 13px; color: rgba(255,255,255,0.3);">12 deliveries</span>
+      </div>
+      <span style="font-size: 36px; font-weight: 800; color: #FFF;">GHS 245</span>
+    </div>
+
+    <div style="display: flex; gap: 8px;">
+      <div style="flex: 1; padding: 14px; background: rgba(255,255,255,0.06); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); text-align: center;">
+        <p style="font-size: 20px; font-weight: 800; color: #FFF; margin: 0;">22m</p>
+        <p style="font-size: 11px; color: rgba(255,255,255,0.3); margin: 2px 0 0 0;">Avg time</p>
+      </div>
+      <div style="flex: 1; padding: 14px; background: rgba(255,255,255,0.06); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); text-align: center;">
+        <p style="font-size: 20px; font-weight: 800; color: #FFF; margin: 0;">4.9</p>
+        <p style="font-size: 11px; color: rgba(255,255,255,0.3); margin: 2px 0 0 0;">Rating</p>
+      </div>
+      <div style="flex: 1; padding: 14px; background: rgba(255,255,255,0.06); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); text-align: center;">
+        <p style="font-size: 20px; font-weight: 800; color: #FFF; margin: 0;">38km</p>
+        <p style="font-size: 11px; color: rgba(255,255,255,0.3); margin: 2px 0 0 0;">Distance</p>
+      </div>
+    </div>
+  </div>
+
+  <div style="position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; background: rgba(255,255,255,0.15); border-radius: 100px; z-index: 2;"></div>
+</div>
+
+</x-dc>
+</body>
+</html>

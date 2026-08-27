@@ -1,0 +1,270 @@
+import React, { useState } from 'react';
+import { useApp } from '../../context/AppContext';
+import {
+  ArrowLeft,
+  Phone,
+  MessageCircle,
+  MapPin,
+  Clock,
+  Bike,
+  CheckCircle2,
+  ChefHat,
+  Package,
+  Navigation
+} from 'lucide-react';
+import { InAppCallModal } from '../common/InAppCallModal';
+
+interface OrderTrackingViewProps {
+  onBack: () => void;
+}
+
+export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) => {
+  const { activeOrder, user } = useApp();
+  const [showInAppCall, setShowInAppCall] = useState<boolean>(false);
+
+  if (!activeOrder) {
+    return (
+      <div className="flex-1 flex flex-col justify-between p-6 bg-[#FBFBFC] select-none">
+        <div className="flex items-center justify-between py-2">
+          <button
+            onClick={onBack}
+            className="w-9 h-9 rounded-full apple-glass flex items-center justify-center text-black apple-press"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h2 className="text-sm font-extrabold text-[#0B0B0C]">Live Order Status</h2>
+          <div className="w-9" />
+        </div>
+
+        <div className="text-center space-y-2">
+          <h3 className="text-sm font-bold text-[#0B0B0C]">No Active Deliveries</h3>
+          <p className="text-xs text-[#6E6E73]">Your previous orders can be reviewed in the Orders tab.</p>
+        </div>
+
+        <button
+          onClick={onBack}
+          className="w-full bg-black text-white font-bold py-3.5 rounded-[16px] text-xs apple-press"
+        >
+          Return to Menu
+        </button>
+      </div>
+    );
+  }
+
+  const steps = [
+    {
+      id: 'accepted',
+      title: 'Order Confirmed',
+      desc: 'Osu Ghost Kitchen received your ticket',
+      isDone: activeOrder.status !== 'pending'
+    },
+    {
+      id: 'preparing',
+      title: 'Kitchen Cooking',
+      desc: `Chef preparing fresh ingredients (${Math.floor(activeOrder.prepSecondsElapsed / 60)}m elapsed)`,
+      isDone: ['preparing', 'ready', 'picked_up', 'en_route', 'delivered'].includes(activeOrder.status)
+    },
+    {
+      id: 'ready',
+      title: 'Packaged for Delivery',
+      desc: 'Sealed in thermal delivery bag',
+      isDone: ['ready', 'picked_up', 'en_route', 'delivered'].includes(activeOrder.status)
+    },
+    {
+      id: 'picked_up',
+      title: 'Rider on the Way',
+      desc: 'Kwame Mensah heading to your address in Osu',
+      isDone: ['picked_up', 'en_route', 'delivered'].includes(activeOrder.status)
+    },
+    {
+      id: 'delivered',
+      title: 'Delivered',
+      desc: 'Handover complete! Enjoy your meal',
+      isDone: activeOrder.status === 'delivered'
+    }
+  ];
+
+  return (
+    <div className="flex-1 flex flex-col bg-[#FBFBFC] overflow-hidden select-none relative">
+      {/* Frosted Apple Glass Top Header */}
+      <div className="px-4 py-3 apple-glass border-b border-black/[0.04] flex items-center justify-between shrink-0 z-20">
+        <button
+          onClick={onBack}
+          className="w-9 h-9 rounded-full bg-black/[0.04] flex items-center justify-center text-black apple-press hover:bg-black/[0.08]"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+        <div className="text-center">
+          <div className="flex items-center justify-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#34C759] animate-pulse" />
+            <h2 className="text-xs font-extrabold text-[#0B0B0C] tracking-tight">
+              Order #{activeOrder.orderNumber}
+            </h2>
+          </div>
+          <p className="text-[10px] text-[#6E6E73] capitalize font-medium">
+            Status: {activeOrder.status.replace('_', ' ')}
+          </p>
+        </div>
+        <div className="w-9" />
+      </div>
+
+      {/* Interactive Map View */}
+      <div className="relative h-60 w-full bg-[#E5E7EB] shrink-0 overflow-hidden">
+        {/* Stylized Accra Vector Map Grid */}
+        <div className="absolute inset-0 bg-[#E8ECEF] opacity-90">
+          <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="roadGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#D1D5DB" strokeWidth="1" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#roadGrid)" />
+            {/* Route Line from Osu Kitchen to Customer */}
+            <path
+              d="M 60 180 Q 180 80 320 60"
+              fill="none"
+              stroke="#0B0B0C"
+              strokeWidth="4"
+              strokeDasharray="6 6"
+              className="animate-pulse"
+            />
+          </svg>
+        </div>
+
+        {/* Pin 1: Osu Kitchen */}
+        <div className="absolute left-12 bottom-10 z-10 flex flex-col items-center">
+          <div className="apple-glass px-2 py-0.5 rounded-full text-[9px] font-bold text-black shadow-xs mb-1">
+            Kitchen (Osu)
+          </div>
+          <div className="w-7 h-7 rounded-full bg-black text-white flex items-center justify-center shadow-md">
+            <ChefHat className="w-3.5 h-3.5" />
+          </div>
+        </div>
+
+        {/* Pin 2: Moving Driver (Motorbike) */}
+        <div className="absolute left-44 top-24 z-10 flex flex-col items-center animate-bounce">
+          <div className="bg-[#34C759] text-black px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-sm mb-1 flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse" />
+            <span>Kwame</span>
+          </div>
+          <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center shadow-lg border-2 border-[#34C759]">
+            <Bike className="w-4 h-4 text-[#34C759]" />
+          </div>
+        </div>
+
+        {/* Pin 3: Customer Dropoff */}
+        <div className="absolute right-8 top-10 z-10 flex flex-col items-center">
+          <div className="apple-glass px-2 py-0.5 rounded-full text-[9px] font-bold text-black shadow-xs mb-1">
+            Dropoff
+          </div>
+          <div className="w-7 h-7 rounded-full bg-[#0B0B0C] text-white flex items-center justify-center shadow-md ring-4 ring-black/10">
+            <MapPin className="w-3.5 h-3.5 text-[#34C759]" />
+          </div>
+        </div>
+
+        {/* Floating ETA Glass Badge */}
+        <div className="absolute bottom-3 right-3 z-20 apple-glass rounded-2xl px-3 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.12)] flex items-center gap-2 border border-white/80">
+          <Clock className="w-3.5 h-3.5 text-black" />
+          <div>
+            <span className="text-[10px] text-[#6E6E73] block leading-none font-medium">Estimated Arrival</span>
+            <span className="text-xs font-black text-black leading-tight">18 - 22 mins</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Scrollable Progress & Driver Card */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-3.5 no-scrollbar">
+        {/* Driver Card */}
+        {activeOrder.driver && (
+          <div className="apple-glass-card rounded-[22px] p-3.5 flex items-center justify-between shadow-xs">
+            <div className="flex items-center gap-3">
+              <img
+                src={activeOrder.driver.avatarUrl}
+                alt={activeOrder.driver.name}
+                className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-xs"
+              />
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h4 className="text-xs font-extrabold text-[#0B0B0C]">{activeOrder.driver.name}</h4>
+                  <span className="text-[10px] font-bold text-[#34C759] bg-[#34C759]/10 px-1.5 py-0.2 rounded-full">
+                    ★ {activeOrder.driver.rating}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#6E6E73]">
+                  {activeOrder.driver.vehicle} • {activeOrder.driver.vehiclePlate}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowInAppCall(true)}
+                className="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center shadow-xs apple-press"
+                title="Call Driver"
+              >
+                <Phone className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Timeline Steps */}
+        <div className="apple-glass-card rounded-[22px] p-4 space-y-3">
+          <h3 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
+            Live Timeline
+          </h3>
+
+          <div className="space-y-4">
+            {steps.map((step, idx) => (
+              <div key={step.id} className="flex gap-3 relative">
+                {idx < steps.length - 1 && (
+                  <div
+                    className={`absolute left-3 top-6 bottom-[-16px] w-0.5 ${
+                      step.isDone ? 'bg-black' : 'bg-black/[0.08]'
+                    }`}
+                  />
+                )}
+
+                <div
+                  className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 z-10 transition-colors ${
+                    step.isDone
+                      ? 'bg-black text-white shadow-2xs'
+                      : 'bg-black/[0.06] text-[#8E8E93]'
+                  }`}
+                >
+                  {step.isDone ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 stroke-[3]" />
+                  ) : (
+                    <div className="w-2 h-2 rounded-full bg-[#8E8E93]" />
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <h4
+                    className={`text-xs font-bold ${
+                      step.isDone ? 'text-[#0B0B0C]' : 'text-[#8E8E93]'
+                    }`}
+                  >
+                    {step.title}
+                  </h4>
+                  <p className="text-[11px] text-[#6E6E73] mt-0.5 leading-tight">{step.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* In-App Encrypted Call Modal */}
+      {showInAppCall && activeOrder.driver && (
+        <InAppCallModal
+          recipientName={activeOrder.driver.name}
+          recipientPhone={activeOrder.driver.phone}
+          recipientRole="Driver"
+          avatarUrl={activeOrder.driver.avatarUrl}
+          onClose={() => setShowInAppCall(false)}
+        />
+      )}
+    </div>
+  );
+};

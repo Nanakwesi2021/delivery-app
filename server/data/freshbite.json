@@ -1,0 +1,223 @@
+{
+  "users": [
+    {
+      "id": "usr_cust_01",
+      "name": "Barnabas Eshun",
+      "email": "barnabas@freshbite.com",
+      "phone": "+233501234567",
+      "password_hash": "$2a$10$7Z2v8B145HjJ1xS0yK9d3.ZgQ4wWwE8lK4mN8pP9qR2sT4uV6wX8y",
+      "role": "customer",
+      "status": "active",
+      "avatar_url": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
+      "created_at": "2026-08-27T01:06:28.908Z"
+    },
+    {
+      "id": "usr_chef_01",
+      "name": "Chef Kwaku Asante",
+      "email": "kwaku@freshbite.com",
+      "phone": "+233502345678",
+      "password_hash": "$2a$10$7Z2v8B145HjJ1xS0yK9d3.ZgQ4wWwE8lK4mN8pP9qR2sT4uV6wX8y",
+      "role": "kitchen",
+      "status": "active",
+      "avatar_url": "https://images.unsplash.com/photo-1577219491135-ce391730fb2c?auto=format&fit=crop&w=200&q=80",
+      "created_at": "2026-08-27T01:06:28.914Z"
+    },
+    {
+      "id": "usr_driver_01",
+      "name": "Kwame Mensah",
+      "email": "kwame@freshbite.com",
+      "phone": "+233509876543",
+      "password_hash": "$2a$10$7Z2v8B145HjJ1xS0yK9d3.ZgQ4wWwE8lK4mN8pP9qR2sT4uV6wX8y",
+      "role": "driver",
+      "status": "active",
+      "avatar_url": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
+      "created_at": "2026-08-27T01:06:28.919Z"
+    },
+    {
+      "id": "usr_admin_01",
+      "name": "Barnabas Eshun (Admin)",
+      "email": "admin@freshbite.com",
+      "phone": "+233509998877",
+      "password_hash": "$2a$10$7Z2v8B145HjJ1xS0yK9d3.ZgQ4wWwE8lK4mN8pP9qR2sT4uV6wX8y",
+      "role": "admin",
+      "status": "active",
+      "avatar_url": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
+      "created_at": "2026-08-27T01:06:28.925Z"
+    },
+    {
+      "id": "usr_cust_1787792876701",
+      "name": "Ama Serwaa",
+      "email": "ama@example.com",
+      "phone": "+233507776655",
+      "password_hash": "$2a$10$80D/8BAkd0WmHyj5sDfimeEYl6HFMBvuiDZOdmGOWyMuQRdqZxWEe",
+      "role": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
+      "created_at": "2026-08-27T01:07:56.947Z"
+    },
+    {
+      "id": "usr_driver_1787793719377",
+      "name": "nana",
+      "email": "barnabseshun@gmail.com",
+      "phone": "+23350",
+      "password_hash": "$2a$10$9YCtRJQsG8ArbsMmjQ4Cu.baNapWUb/UimlKLWgb6adwF/I/zAOIq",
+      "role": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
+      "created_at": "2026-08-27T01:21:59.589Z"
+    }
+  ],
+  "customer_profiles": [
+    {
+      "user_id": "usr_cust_01",
+      "default_address": "House 14, Oxford Street, Osu, Accra",
+      "preferred_payment": "momo",
+      "opt_in_cutlery": 1,
+      "saved_addresses_json": "[]"
+    },
+    {
+      "user_id": "usr_cust_1787792876701",
+      "default_address": "Danquah Circle, Osu",
+      "saved_addresses_json": "[]"
+    }
+  ],
+  "driver_profiles": [
+    {
+      "user_id": "usr_driver_01",
+      "vehicle_type": "Motorbike (Yamaha 150cc)",
+      "vehicle_plate": "GW-4821-24",
+      "license_number": "DVLA-GH-88921",
+      "ghana_card_number": "GHA-7281920-1",
+      "momo_number": "0551234567",
+      "rating": 4.95,
+      "completed_deliveries": 184,
+      "today_earnings": 185.5,
+      "is_online": 1,
+      "current_lat": 5.55602,
+      "current_lng": -0.1969
+    },
+    {
+      "user_id": "usr_driver_1787793719377",
+      "vehicle_type": "Motorbike (150cc)",
+      "vehicle_plate": "GW-4821-24",
+      "license_number": "DVLA-GH-88921",
+      "ghana_card_number": "GHA-7281920-1",
+      "momo_number": "0551234567",
+      "rating": 5,
+      "completed_deliveries": 0,
+      "today_earnings": 0,
+      "is_online": 1,
+      "current_lat": 5.55602,
+      "current_lng": -0.1969
+    }
+  ],
+  "vendor_profiles": [
+    {
+      "user_id": "usr_chef_01",
+      "branch_name": "Osu Ghost Kitchen Hub",
+      "address": "Oxford Street, Osu, Accra",
+      "head_chef": "Chef Kwaku Asante",
+      "sla_target_minutes": 15,
+      "is_accepting_orders": 1
+    }
+  ],
+  "menu_items": [
+    {
+      "id": "p1",
+      "name": "Artisanal Double Smash Burger",
+      "category": "Burgers",
+      "description": "Two smashed grass-fed prime beef patties, aged cheddar, caramelised onions, pickled gherkins and house secret burger sauce on toasted brioche.",
+      "base_price": 68,
+      "image_url": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80",
+      "calories": 780,
+      "is_available": 1,
+      "sizes_json": "[{\"id\":\"s1\",\"name\":\"Single Patty\",\"priceModifier\":0},{\"id\":\"s2\",\"name\":\"Double Patty\",\"priceModifier\":18},{\"id\":\"s3\",\"name\":\"Triple Monster\",\"priceModifier\":32}]",
+      "addons_json": "[{\"id\":\"a1\",\"name\":\"Extra Cheddar Cheese\",\"price\":8},{\"id\":\"a2\",\"name\":\"Crispy Beef Bacon\",\"price\":12},{\"id\":\"a3\",\"name\":\"Grilled Jalapeños\",\"price\":6},{\"id\":\"a4\",\"name\":\"Fried Egg\",\"price\":6}]",
+      "created_at": "2026-08-27T01:06:28.929Z"
+    },
+    {
+      "id": "p2",
+      "name": "Smoky Ghanaian Jollof Bowl",
+      "category": "Jollof & Bowls",
+      "description": "Slow-simmered firewood-style jasmine rice infused with rosemary, scotch bonnet, spiced grilled chicken thighs, sweet fried plantains (kelewele) and house shito.",
+      "base_price": 52,
+      "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80",
+      "calories": 620,
+      "is_available": 1,
+      "sizes_json": "[{\"id\":\"s1\",\"name\":\"Standard Bowl\",\"priceModifier\":0},{\"id\":\"s2\",\"name\":\"Jumbo Hub Feast\",\"priceModifier\":20}]",
+      "addons_json": "[{\"id\":\"a1\",\"name\":\"Extra Kelewele (Fried Plantain)\",\"price\":10},{\"id\":\"a2\",\"name\":\"Grilled Beef Skewer\",\"price\":15},{\"id\":\"a3\",\"name\":\"Coleslaw Pot\",\"price\":6}]",
+      "created_at": "2026-08-27T01:06:28.932Z"
+    },
+    {
+      "id": "p3",
+      "name": "Crispy Peri-Peri Chicken Tenders",
+      "category": "Sides & Wings",
+      "description": "Hand-breaded buttermilk chicken tenders glazed in signature medium peri-peri sauce, served with cool garlic herb dipping dip.",
+      "base_price": 44,
+      "image_url": "https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=600&q=80",
+      "calories": 520,
+      "is_available": 1,
+      "sizes_json": "[{\"id\":\"s1\",\"name\":\"4 Pcs Regular\",\"priceModifier\":0},{\"id\":\"s2\",\"name\":\"8 Pcs Family Pack\",\"priceModifier\":35}]",
+      "addons_json": "[{\"id\":\"a1\",\"name\":\"Garlic Aioli Dip\",\"price\":5},{\"id\":\"a2\",\"name\":\"Spicy Shito Sauce\",\"price\":5},{\"id\":\"a3\",\"name\":\"Extra Peri-Peri Glaze\",\"price\":6}]",
+      "created_at": "2026-08-27T01:06:28.936Z"
+    },
+    {
+      "id": "p4",
+      "name": "Artisan Seasoned Truffle Fries",
+      "category": "Sides & Wings",
+      "description": "Skin-on golden Russet fries tossed in aromatic white truffle oil, sea salt crystals, and freshly grated parmesan parsley.",
+      "base_price": 28,
+      "image_url": "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=600&q=80",
+      "calories": 410,
+      "is_available": 1,
+      "sizes_json": "[{\"id\":\"s1\",\"name\":\"Regular Cup\",\"priceModifier\":0},{\"id\":\"s2\",\"name\":\"Large Bucket\",\"priceModifier\":14}]",
+      "addons_json": "[{\"id\":\"a1\",\"name\":\"Melted Cheddar Sauce\",\"price\":8},{\"id\":\"a2\",\"name\":\"Smoked Paprika Dust\",\"price\":3}]",
+      "created_at": "2026-08-27T01:06:28.938Z"
+    },
+    {
+      "id": "p5",
+      "name": "Chilled Hibiscus Sobolo Infusion",
+      "category": "Drinks",
+      "description": "Freshly pressed organic hibiscus flowers brewed with spicy ginger roots, cloves, pineapple essence, and cane sugar over ice.",
+      "base_price": 18,
+      "image_url": "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80",
+      "calories": 140,
+      "is_available": 1,
+      "sizes_json": "[{\"id\":\"s1\",\"name\":\"500ml Bottle\",\"priceModifier\":0},{\"id\":\"s2\",\"name\":\"1000ml Flask\",\"priceModifier\":12}]",
+      "addons_json": "[{\"id\":\"a1\",\"name\":\"Extra Ginger Kick\",\"price\":2},{\"id\":\"a2\",\"name\":\"Fresh Mint Leaves\",\"price\":3}]",
+      "created_at": "2026-08-27T01:06:28.942Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord_1787792882912",
+      "order_number": "3636",
+      "customer_id": "usr_cust_1787792876701",
+      "customer_name": "Ama Serwaa",
+      "customer_phone": "+233507776655",
+      "items_json": "[{\"product\":{\"name\":\"Artisanal Double Smash Burger\"},\"selectedSize\":{\"name\":\"Double Patty\"},\"selectedAddons\":[],\"quantity\":1}]",
+      "subtotal": 86,
+      "delivery_fee": 12,
+      "tax": 4.5,
+      "discount": 0,
+      "total": 102.5,
+      "payment_method": "momo",
+      "payment_status": "authorized",
+      "delivery_address_json": "{\"street\":\"House 44, Danquah Circle, Osu\",\"city\":\"Accra\"}",
+      "special_instructions": "",
+      "status": "pending",
+      "driver_id": null,
+      "prep_seconds_elapsed": 0,
+      "item_prep_list_json": "[{\"name\":\"Artisanal Double Smash Burger\",\"size\":\"Double Patty\",\"addons\":[],\"quantity\":1,\"isCompleted\":false}]",
+      "created_at": "2026-08-27T01:08:02.912Z",
+      "updated_at": "2026-08-27T01:08:02.912Z"
+    }
+  ],
+  "order_events": [
+    {
+      "id": "evt_1787792882913",
+      "order_id": "ord_1787792882912",
+      "status": "usr_cust_1787792876701",
+      "triggered_by": "{\"total\":102.5}",
+      "created_at": "2026-08-27T01:08:02.913Z"
+    }
+  ],
+  "driver_offers": [],
+  "driver_payouts": []
+}

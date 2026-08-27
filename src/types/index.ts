@@ -1,0 +1,184 @@
+export type Role = 'customer' | 'vendor' | 'driver' | 'admin';
+
+export interface SizeOption {
+  name: 'Regular' | 'Large' | 'Standard' | 'Mega';
+  priceDelta: number;
+}
+
+export interface AddonOption {
+  id: string;
+  name: string;
+  price: number;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  category: 'All' | 'Burgers' | 'Wraps' | 'Sides' | 'Drinks' | 'Smoothies';
+  imageUrl: string;
+  rating: number;
+  orderCount: number;
+  isAvailable: boolean;
+  sizes: SizeOption[];
+  addons: AddonOption[];
+}
+
+export type ProductFormData = Omit<Product, 'id' | 'rating' | 'orderCount'>;
+
+export interface SelectedCartItem {
+  cartItemId: string;
+  product: Product;
+  quantity: number;
+  selectedSize: SizeOption;
+  selectedAddons: AddonOption[];
+  specialInstructions?: string;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export type OrderStatus =
+  | 'pending'
+  | 'accepted'
+  | 'preparing'
+  | 'ready'
+  | 'picked_up'
+  | 'en_route'
+  | 'delivered'
+  | 'declined';
+
+export interface OrderItemPrepStatus {
+  itemIndex: number;
+  name: string;
+  quantity: number;
+  size: string;
+  addons: string[];
+  isCompleted: boolean;
+}
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryAddress: {
+    label: string;
+    street: string;
+    landmark?: string;
+    lat: number;
+    lng: number;
+  };
+  items: SelectedCartItem[];
+  itemPrepList: OrderItemPrepStatus[];
+  subtotal: number;
+  deliveryFee: number;
+  discount: number;
+  total: number;
+  promoCode?: string;
+  specialInstructions?: string;
+  paymentMethod: 'momo' | 'card' | 'cash';
+  paymentStatus: 'pending' | 'paid' | 'failed';
+  status: OrderStatus;
+  createdAt: number;
+  acceptedAt?: number;
+  readyAt?: number;
+  pickedUpAt?: number;
+  deliveredAt?: number;
+  prepSecondsElapsed: number;
+  driver?: {
+    id: string;
+    name: string;
+    avatarUrl: string;
+    phone: string;
+    vehicle: string;
+    vehiclePlate: string;
+    rating: number;
+  };
+}
+
+export interface DriverJobOffer {
+  id: string;
+  orderId: string;
+  restaurantName: string;
+  restaurantAddress: string;
+  customerName: string;
+  deliveryAddress: string;
+  payoutGhs: number;
+  itemCount: number;
+  distanceKm: number;
+  estimatedMinutes: number;
+  expiresInSeconds: number;
+}
+
+// 1. Customer Persona (Ama)
+export interface CustomerProfile {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  isPhoneVerified: boolean;
+  defaultAddress: string;
+  savedAddresses: {
+    id: string;
+    label: string;
+    address: string;
+    isDefault: boolean;
+  }[];
+  favoritePayment: 'momo' | 'card' | 'cash';
+  cutleryPreference: boolean;
+  dietaryNotes: string;
+}
+
+// 2. Kitchen / Vendor Persona (Chef Kwaku)
+export interface ChefProfile {
+  id: string;
+  name: string;
+  title: string;
+  branch: string;
+  phone: string;
+  avatarUrl: string;
+  shiftHours: string;
+  station: string;
+  soundAlertsEnabled: boolean;
+  autoPrintTickets: boolean;
+  targetPrepTimeMinutes: number;
+  ordersCookedToday: number;
+}
+
+// 3. Driver Persona (Kwame Mensah)
+export interface DriverProfile {
+  id: string;
+  name: string;
+  phone: string;
+  momoPayoutPhone: string;
+  momoNetwork: 'MTN MoMo' | 'Telecel Cash' | 'AT Money';
+  avatarUrl: string;
+  rating: number;
+  totalDeliveries: number;
+  vehicleType: string;
+  vehiclePlate: string;
+  driverLicenseNumber: string;
+  isLicenseVerified: boolean;
+  todayEarnings: number;
+  tier: 'Gold Tier' | 'Silver Tier' | 'Bronze Tier';
+  emergencyContact: string;
+}
+
+// 4. Admin Persona (Barnabas Eshun)
+export interface AdminProfile {
+  id: string;
+  name: string;
+  email: string;
+  roleTitle: string;
+  phone: string;
+  organization: string;
+  currency: string;
+  baseDeliveryFeeGhs: number;
+  perKmRateGhs: number;
+  paystackGatewayLive: boolean;
+  smsGatewayLive: boolean;
+}
+
+export interface UserProfile extends CustomerProfile {}
