@@ -1,8 +1,12 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db } from '../database/db';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'freshbite-super-secret-key-2026';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is required. Set it before starting the server.');
+}
 
 export interface UserPayload {
   id: string;
@@ -22,21 +26,21 @@ export class AuthService {
         phone: user.phone,
         role: user.role
       },
-      JWT_SECRET,
-      { expiresIn: '30d' }
+      JWT_SECRET!,
+      { expiresIn: '7d' }
     );
   }
 
   static verifyToken(token: string): UserPayload | null {
     try {
-      return jwt.verify(token, JWT_SECRET) as UserPayload;
+      return jwt.verify(token, JWT_SECRET!) as UserPayload;
     } catch {
       return null;
     }
   }
 
   static async hashPassword(password: string): Promise<string> {
-    const salt = await bcrypt.genSalt(10);
+    const salt = await bcrypt.genSalt(12);
     return bcrypt.hash(password, salt);
   }
 
@@ -44,12 +48,11 @@ export class AuthService {
     return bcrypt.compare(password, hash);
   }
 
-  // 1. Customer Sign Up
   static async registerCustomer(data: {
     name: string;
     email: string;
     phone: string;
-    password?: string;
+    password: string;
     defaultAddress?: string;
   }) {
     const existing = db.prepare('SELECT id FROM users WHERE email = ? OR phone = ?').get(data.email, data.phone);
@@ -57,8 +60,8 @@ export class AuthService {
       throw new Error('An account with this email or phone already exists.');
     }
 
-    const userId = `usr_cust_${Date.now()}`;
-    const passwordHash = await this.hashPassword(data.password || 'freshbite123');
+    const userId = `usr_cust_${crypto.randomUUID()}`;
+    const passwordHash = await this.hashPassword(data.password);
 
     const insertUser = db.prepare(`
       INSERT INTO users (id, name, email, phone, password_hash, role, status, avatar_url)
@@ -91,12 +94,11 @@ export class AuthService {
     return { user, token };
   }
 
-  // 2. Driver Onboarding / Sign Up
   static async registerDriver(data: {
     name: string;
     email: string;
     phone: string;
-    password?: string;
+    password: string;
     vehicleType: string;
     vehiclePlate: string;
     licenseNumber: string;
@@ -108,8 +110,8 @@ export class AuthService {
       throw new Error('A driver with this email or phone is already registered.');
     }
 
-    const userId = `usr_driver_${Date.now()}`;
-    const passwordHash = await this.hashPassword(data.password || 'freshbite123');
+    const userId = `usr_driver_${crypto.randomUUID()}`;
+    const passwordHash = await this.hashPassword(data.password);
 
     db.prepare(`
       INSERT INTO users (id, name, email, phone, password_hash, role, status, avatar_url)
@@ -149,21 +151,22 @@ export class AuthService {
     return { user, token };
   }
 
-  // 3. User Login
-  static async login(identifier: string, password?: string) {
+  static async login(identifier: string, password: string) {
     const userRow = db
       .prepare('SELECT * FROM users WHERE email = ? OR phone = ?')
       .get(identifier, identifier) as any;
 
     if (!userRow) {
-      throw new Error('No user found with the provided email or phone.');
+      throw new Error('Invalid credentials.');
     }
 
-    if (password && userRow.password_hash) {
-      const match = await this.comparePassword(password, userRow.password_hash);
-      if (!match && password !== 'freshbite123') {
-        throw new Error('Invalid credentials.');
-      }
+    if (!userRow.password_hash) {
+      throw new Error('Invalid credentials.');
+    }
+
+    const match = await this.comparePassword(password, userRow.password_hash);
+    if (!match) {
+      throw new Error('Invalid credentials.');
     }
 
     const user: UserPayload = {
@@ -178,7 +181,6 @@ export class AuthService {
     return { user, token };
   }
 
-  // 4. Get Current Profile
   static getUserProfile(userId: string) {
     const user = db.prepare('SELECT id, name, email, phone, role, status, avatar_url, created_at FROM users WHERE id = ?').get(userId) as any;
     if (!user) return null;

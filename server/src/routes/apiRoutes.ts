@@ -3,45 +3,47 @@ import { AuthController } from '../controllers/AuthController';
 import { OrderController } from '../controllers/OrderController';
 import { MenuController } from '../controllers/MenuController';
 import { DriverController } from '../controllers/DriverController';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { validate, customerSignupSchema, driverSignupSchema, loginSchema, otpSchema, createOrderSchema, updateOrderStatusSchema, menuItemSchema, driverLocationSchema, offerActionSchema } from '../middleware/validate';
 import { db } from '../database/db';
 
 export const apiRouter = Router();
 
-// Health Check
+// Health Check (public)
 apiRouter.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'FreshBite Logistics API', timestamp: new Date().toISOString() });
 });
 
-// Authentication & Sign Up
-apiRouter.post('/auth/signup/customer', AuthController.signupCustomer);
-apiRouter.post('/auth/signup/driver', AuthController.signupDriver);
-apiRouter.post('/auth/login', AuthController.login);
-apiRouter.post('/auth/verify-otp', AuthController.verifyOtp);
-apiRouter.get('/auth/me', AuthController.getMe);
+// Authentication & Sign Up (public)
+apiRouter.post('/auth/signup/customer', validate(customerSignupSchema), AuthController.signupCustomer);
+apiRouter.post('/auth/signup/driver', validate(driverSignupSchema), AuthController.signupDriver);
+apiRouter.post('/auth/login', validate(loginSchema), AuthController.login);
+apiRouter.post('/auth/verify-otp', validate(otpSchema), AuthController.verifyOtp);
+apiRouter.get('/auth/me', requireAuth, AuthController.getMe);
 
-// Menu Catalog & Ghost Kitchen Stock
+// Menu Catalog (GET is public, mutations require kitchen/admin)
 apiRouter.get('/menu', MenuController.getAll);
-apiRouter.post('/menu', MenuController.add);
-apiRouter.put('/menu/:id', MenuController.edit);
-apiRouter.delete('/menu/:id', MenuController.delete);
-apiRouter.post('/menu/:id/toggle', MenuController.toggle);
+apiRouter.post('/menu', requireAuth, requireRole('kitchen', 'admin'), validate(menuItemSchema), MenuController.add);
+apiRouter.put('/menu/:id', requireAuth, requireRole('kitchen', 'admin'), validate(menuItemSchema), MenuController.edit);
+apiRouter.delete('/menu/:id', requireAuth, requireRole('kitchen', 'admin'), MenuController.delete);
+apiRouter.post('/menu/:id/toggle', requireAuth, requireRole('kitchen', 'admin'), MenuController.toggle);
 
-// Orders & Lifecycle
-apiRouter.get('/orders', OrderController.getAll);
-apiRouter.get('/orders/:id', OrderController.getById);
-apiRouter.post('/orders', OrderController.create);
-apiRouter.patch('/orders/:id/status', OrderController.updateStatus);
-apiRouter.post('/orders/:id/prep-checklist', OrderController.togglePrepChecklist);
+// Orders & Lifecycle (authenticated)
+apiRouter.get('/orders', requireAuth, OrderController.getAll);
+apiRouter.get('/orders/:id', requireAuth, OrderController.getById);
+apiRouter.post('/orders', requireAuth, requireRole('customer'), validate(createOrderSchema), OrderController.create);
+apiRouter.patch('/orders/:id/status', requireAuth, requireRole('kitchen', 'driver', 'admin'), validate(updateOrderStatusSchema), OrderController.updateStatus);
+apiRouter.post('/orders/:id/prep-checklist', requireAuth, requireRole('kitchen', 'admin'), OrderController.togglePrepChecklist);
 
-// Driver Operations
-apiRouter.get('/drivers/:driverId/offers', DriverController.getOffers);
-apiRouter.post('/drivers/offers/accept', DriverController.acceptOffer);
-apiRouter.post('/drivers/offers/decline', DriverController.declineOffer);
-apiRouter.post('/drivers/location', DriverController.updateLocation);
-apiRouter.post('/drivers/online', DriverController.toggleOnline);
+// Driver Operations (authenticated, driver role)
+apiRouter.get('/drivers/:driverId/offers', requireAuth, requireRole('driver', 'admin'), DriverController.getOffers);
+apiRouter.post('/drivers/offers/accept', requireAuth, requireRole('driver'), validate(offerActionSchema), DriverController.acceptOffer);
+apiRouter.post('/drivers/offers/decline', requireAuth, requireRole('driver'), validate(offerActionSchema), DriverController.declineOffer);
+apiRouter.post('/drivers/location', requireAuth, requireRole('driver'), validate(driverLocationSchema), DriverController.updateLocation);
+apiRouter.post('/drivers/online', requireAuth, requireRole('driver'), DriverController.toggleOnline);
 
-// Admin Analytics & Fleet Overview
-apiRouter.get('/admin/overview', (req, res) => {
+// Admin Analytics (authenticated, admin role)
+apiRouter.get('/admin/overview', requireAuth, requireRole('admin'), (req, res) => {
   const totalOrders = (db.prepare('SELECT COUNT(*) as c FROM orders').get() as any).c;
   const totalRevenue = (db.prepare('SELECT SUM(total) as r FROM orders WHERE status = "delivered"').get() as any).r || 0;
   const activeOrders = (db.prepare('SELECT COUNT(*) as c FROM orders WHERE status NOT IN ("delivered", "cancelled")').get() as any).c;

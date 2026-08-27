@@ -1,4 +1,19 @@
-const API_BASE = 'http://localhost:5185/api';
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:5185/api';
+
+function getAuthHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = localStorage.getItem('freshbite_token');
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+function storeAuth(result: { user: any; token: string }) {
+  localStorage.setItem('freshbite_token', result.token);
+  localStorage.setItem('freshbite_user', JSON.stringify(result.user));
+  return result;
+}
 
 export const api = {
   // Auth
@@ -9,7 +24,8 @@ export const api = {
       body: JSON.stringify(data)
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Failed to sign up');
-    return res.json();
+    const result = await res.json();
+    return storeAuth(result);
   },
 
   signupDriver: async (data: any) => {
@@ -19,17 +35,19 @@ export const api = {
       body: JSON.stringify(data)
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Failed to onboard driver');
-    return res.json();
+    const result = await res.json();
+    return storeAuth(result);
   },
 
-  login: async (identifier: string, password?: string) => {
+  login: async (identifier: string, password: string) => {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, password })
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Failed to login');
-    return res.json();
+    const result = await res.json();
+    return storeAuth(result);
   },
 
   verifyOtp: async (phone: string, code: string) => {
@@ -42,6 +60,13 @@ export const api = {
     return res.json();
   },
 
+  logout: () => {
+    localStorage.removeItem('freshbite_token');
+    localStorage.removeItem('freshbite_user');
+  },
+
+  getToken: () => localStorage.getItem('freshbite_token'),
+
   // Menu
   getMenu: async () => {
     const res = await fetch(`${API_BASE}/menu`);
@@ -51,7 +76,7 @@ export const api = {
   addProduct: async (data: any) => {
     const res = await fetch(`${API_BASE}/menu`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify(data)
     });
     return res.json();
@@ -60,32 +85,40 @@ export const api = {
   editProduct: async (id: string, data: any) => {
     const res = await fetch(`${API_BASE}/menu/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify(data)
     });
     return res.json();
   },
 
   deleteProduct: async (id: string) => {
-    const res = await fetch(`${API_BASE}/menu/${id}`, { method: 'DELETE' });
+    const res = await fetch(`${API_BASE}/menu/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
     return res.json();
   },
 
   toggleProduct: async (id: string) => {
-    const res = await fetch(`${API_BASE}/menu/${id}/toggle`, { method: 'POST' });
+    const res = await fetch(`${API_BASE}/menu/${id}/toggle`, {
+      method: 'POST',
+      headers: getAuthHeaders()
+    });
     return res.json();
   },
 
   // Orders
   getOrders: async () => {
-    const res = await fetch(`${API_BASE}/orders`);
+    const res = await fetch(`${API_BASE}/orders`, {
+      headers: getAuthHeaders()
+    });
     return res.json();
   },
 
   createOrder: async (data: any) => {
     const res = await fetch(`${API_BASE}/orders`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify(data)
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Failed to create order');
@@ -95,7 +128,7 @@ export const api = {
   updateOrderStatus: async (orderId: string, status: string, triggeredBy = 'customer') => {
     const res = await fetch(`${API_BASE}/orders/${orderId}/status`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ status, triggeredBy })
     });
     return res.json();
@@ -105,7 +138,7 @@ export const api = {
   acceptOffer: async (offerId: string, driverId: string) => {
     const res = await fetch(`${API_BASE}/drivers/offers/accept`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ offerId, driverId })
     });
     return res.json();
@@ -114,7 +147,7 @@ export const api = {
   declineOffer: async (offerId: string, driverId: string) => {
     const res = await fetch(`${API_BASE}/drivers/offers/decline`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ offerId, driverId })
     });
     return res.json();

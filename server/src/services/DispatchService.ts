@@ -1,13 +1,12 @@
+import crypto from 'crypto';
 import { db } from '../database/db';
 import { io } from '../index';
 
 export class DispatchService {
-  // 1. Trigger driver search for an order
   static triggerDriverSearch(orderId: string) {
     const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as any;
     if (!order || order.driver_id) return;
 
-    // Find available online drivers
     const drivers = db.prepare(`
       SELECT u.id, u.name, u.phone, dp.current_lat, dp.current_lng, dp.vehicle_type
       FROM users u
@@ -15,16 +14,12 @@ export class DispatchService {
       WHERE u.role = 'driver' AND dp.is_online = 1
     `).all() as any[];
 
-    if (drivers.length === 0) {
-      console.log(`[Dispatch] No online drivers available for order #${order.order_number}`);
-      return;
-    }
+    if (drivers.length === 0) return;
 
-    // Select candidate driver (first available)
     const candidateDriver = drivers[0];
-    const offerId = `off_${Date.now()}`;
-    const payoutGhs = 24.50; // Delivery fee + tip
-    const expiresAt = new Date(Date.now() + 30 * 1000).toISOString(); // 30 seconds
+    const offerId = `off_${crypto.randomUUID()}`;
+    const payoutGhs = Math.round(order.delivery_fee * 0.8 * 100) / 100;
+    const expiresAt = new Date(Date.now() + 30 * 1000).toISOString();
 
     db.prepare(`
       INSERT INTO driver_offers (id, order_id, driver_id, payout_ghs, distance_km, estimated_minutes, status, expires_at)
@@ -51,7 +46,6 @@ export class DispatchService {
     }
   }
 
-  // 2. Accept Job Offer
   static acceptOffer(offerId: string, driverId: string) {
     const offer = db.prepare('SELECT * FROM driver_offers WHERE id = ?').get(offerId) as any;
     if (!offer || offer.status !== 'pending') {
@@ -73,18 +67,15 @@ export class DispatchService {
     return orderRow;
   }
 
-  // 3. Decline Job Offer
   static declineOffer(offerId: string, driverId: string) {
     db.prepare('UPDATE driver_offers SET status = "declined" WHERE id = ?').run(offerId);
     const offer = db.prepare('SELECT order_id FROM driver_offers WHERE id = ?').get(offerId) as any;
 
     if (offer) {
-      // Find fallback driver
-      console.log(`[Dispatch] Offer ${offerId} declined by driver ${driverId}. Finding fallback rider...`);
+      this.triggerDriverSearch(offer.order_id);
     }
   }
 
-  // 4. Update Driver GPS Telemetry
   static updateDriverLocation(driverId: string, lat: number, lng: number) {
     db.prepare(`
       UPDATE driver_profiles SET current_lat = ?, current_lng = ? WHERE user_id = ?

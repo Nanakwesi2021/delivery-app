@@ -1,7 +1,18 @@
+import crypto from 'crypto';
 import { db } from '../database/db';
 import { DispatchService } from './DispatchService';
 import { PaymentService } from './PaymentService';
 import { io } from '../index';
+
+const VALID_TRANSITIONS: Record<string, string[]> = {
+  pending: ['accepted', 'cancelled'],
+  accepted: ['preparing', 'cancelled'],
+  preparing: ['ready', 'cancelled'],
+  ready: ['picked_up'],
+  picked_up: ['delivered'],
+  delivered: [],
+  cancelled: []
+};
 
 export interface CreateOrderInput {
   customerId: string;
@@ -31,9 +42,8 @@ export interface CreateOrderInput {
 }
 
 export class OrderService {
-  // 1. Create a new Order
   static createOrder(input: CreateOrderInput) {
-    const orderId = `ord_${Date.now()}`;
+    const orderId = `ord_${crypto.randomUUID()}`;
     const orderNumber = Math.floor(1000 + Math.random() * 9000).toString();
 
     const itemPrepList = input.items.map((i) => ({
@@ -66,21 +76,19 @@ export class OrderService {
       input.discount || 0.0,
       input.total,
       input.paymentMethod,
-      'authorized',
+      'pending',
       JSON.stringify(input.deliveryAddress),
       input.specialInstructions || '',
       JSON.stringify(itemPrepList)
     );
 
-    // Audit log
     db.prepare(`
       INSERT INTO order_events (id, order_id, status, triggered_by, metadata_json)
       VALUES (?, ?, 'pending', ?, ?)
-    `).run(`evt_${Date.now()}`, orderId, input.customerId, JSON.stringify({ total: input.total }));
+    `).run(`evt_${crypto.randomUUID()}`, orderId, input.customerId, JSON.stringify({ total: input.total }));
 
     const order = this.getOrderById(orderId);
 
-    // Broadcast to Kitchen KDS Room via WebSockets
     if (io) {
       io.to('room:kitchen').emit('NEW_ORDER_ALERT', order);
       io.to('room:admin').emit('SYNC_ORDERS', this.getAllOrders());
@@ -90,7 +98,6 @@ export class OrderService {
     return order;
   }
 
-  // 2. Get Order by ID
   static getOrderById(orderId: string) {
     const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as any;
     if (!row) return null;
@@ -142,43 +149,41 @@ export class OrderService {
     };
   }
 
-  // 3. Get All Orders
   static getAllOrders() {
     const rows = db.prepare('SELECT id FROM orders ORDER BY created_at DESC').all() as { id: string }[];
     return rows.map((r) => this.getOrderById(r.id)).filter(Boolean);
   }
 
-  // 4. Update Order Status (Deterministic State Machine)
   static updateOrderStatus(orderId: string, newStatus: string, triggeredBy = 'system') {
     const currentOrder = this.getOrderById(orderId);
-    if (!currentOrder) throw new Error('Order not found');
+    if (!currentOrder) throw new Error('Order not found.');
+
+    const allowed = VALID_TRANSITIONS[currentOrder.status];
+    if (!allowed || !allowed.includes(newStatus)) {
+      throw new Error(`Cannot transition from '${currentOrder.status}' to '${newStatus}'.`);
+    }
 
     db.prepare(`
       UPDATE orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
     `).run(newStatus, orderId);
 
-    // Audit Event
     db.prepare(`
       INSERT INTO order_events (id, order_id, status, triggered_by)
       VALUES (?, ?, ?, ?)
-    `).run(`evt_${Date.now()}`, orderId, newStatus, triggeredBy);
+    `).run(`evt_${crypto.randomUUID()}`, orderId, newStatus, triggeredBy);
 
-    // State machine triggers
     if (newStatus === 'preparing' || newStatus === 'ready') {
-      // Trigger Smart Dispatch Engine to find a rider if not yet assigned
       if (!currentOrder.driver) {
         DispatchService.triggerDriverSearch(orderId);
       }
     }
 
     if (newStatus === 'delivered') {
-      // Auto-settle payment and credit driver wallet
       PaymentService.settleDeliveryPayout(orderId);
     }
 
     const updated = this.getOrderById(orderId);
 
-    // Real-Time Socket Broadcasts to all parties
     if (io && updated) {
       io.to('room:kitchen').emit('ORDER_UPDATED', updated);
       io.to('room:admin').emit('SYNC_ORDERS', this.getAllOrders());
@@ -191,7 +196,6 @@ export class OrderService {
     return updated;
   }
 
-  // 5. Toggle Item Prep Checklist in Kitchen
   static toggleItemPrepChecklist(orderId: string, itemIndex: number) {
     const order = this.getOrderById(orderId);
     if (!order) return null;

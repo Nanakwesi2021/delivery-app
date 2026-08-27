@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { db } from '../database/db';
 import { io } from '../index';
 
@@ -23,7 +24,7 @@ export class MenuService {
 
   // 2. Add product (Menu CRUD)
   static addProduct(productData: any) {
-    const id = `p_${Date.now()}`;
+    const id = `p_${crypto.randomUUID()}`;
     db.prepare(`
       INSERT INTO menu_items (
         id, name, category, description, base_price, image_url,

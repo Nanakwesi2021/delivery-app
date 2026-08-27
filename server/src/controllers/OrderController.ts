@@ -6,8 +6,8 @@ export class OrderController {
     try {
       const order = OrderService.createOrder(req.body);
       res.status(201).json(order);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to create order.' });
     }
   }
 
@@ -15,8 +15,8 @@ export class OrderController {
     try {
       const orders = OrderService.getAllOrders();
       res.json(orders);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+    } catch {
+      res.status(500).json({ error: 'An unexpected error occurred.' });
     }
   }
 
@@ -25,12 +25,12 @@ export class OrderController {
       const id = String(req.params.id);
       const order = OrderService.getOrderById(id);
       if (!order) {
-        res.status(404).json({ error: 'Order not found' });
+        res.status(404).json({ error: 'Order not found.' });
         return;
       }
       res.json(order);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+    } catch {
+      res.status(500).json({ error: 'An unexpected error occurred.' });
     }
   }
 
@@ -41,7 +41,8 @@ export class OrderController {
       const order = OrderService.updateOrderStatus(id, status, triggeredBy);
       res.json(order);
     } catch (err: any) {
-      res.status(400).json({ error: err.message });
+      const message = err.message?.includes('Cannot transition') ? err.message : 'Failed to update order status.';
+      res.status(400).json({ error: message });
     }
   }
 
@@ -51,8 +52,8 @@ export class OrderController {
       const { itemIndex } = req.body;
       const order = OrderService.toggleItemPrepChecklist(id, itemIndex);
       res.json(order);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to update prep checklist.' });
     }
   }
 }

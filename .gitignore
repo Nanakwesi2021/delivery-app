@@ -62,6 +62,9 @@ dist-ssr
 *.local
 server/dist
 
+# SQLite database (contains PII and password hashes)
+server/data/
+
 # OS files
 .DS_Store
 Thumbs.db

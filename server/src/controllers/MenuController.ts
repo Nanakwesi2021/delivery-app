@@ -6,8 +6,8 @@ export class MenuController {
     try {
       const items = MenuService.getAllProducts();
       res.json(items);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+    } catch {
+      res.status(500).json({ error: 'An unexpected error occurred.' });
     }
   }
 
@@ -15,8 +15,8 @@ export class MenuController {
     try {
       const items = MenuService.addProduct(req.body);
       res.status(201).json(items);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to add menu item.' });
     }
   }
 
@@ -25,8 +25,8 @@ export class MenuController {
       const id = String(req.params.id);
       const items = MenuService.editProduct(id, req.body);
       res.json(items);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to update menu item.' });
     }
   }
 
@@ -35,8 +35,8 @@ export class MenuController {
       const id = String(req.params.id);
       const items = MenuService.deleteProduct(id);
       res.json(items);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to delete menu item.' });
     }
   }
 
@@ -45,8 +45,8 @@ export class MenuController {
       const id = String(req.params.id);
       const items = MenuService.toggleAvailability(id);
       res.json(items);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to toggle availability.' });
     }
   }
 }

@@ -10,8 +10,8 @@ export class DriverController {
         SELECT * FROM driver_offers WHERE driver_id = ? AND status = 'pending' AND expires_at > datetime('now')
       `).all(driverId);
       res.json(offers);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+    } catch {
+      res.status(500).json({ error: 'An unexpected error occurred.' });
     }
   }
 
@@ -20,8 +20,8 @@ export class DriverController {
       const { offerId, driverId } = req.body;
       const order = DispatchService.acceptOffer(offerId, driverId);
       res.json(order);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to accept offer.' });
     }
   }
 
@@ -30,8 +30,8 @@ export class DriverController {
       const { offerId, driverId } = req.body;
       DispatchService.declineOffer(offerId, driverId);
       res.json({ success: true });
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to decline offer.' });
     }
   }
 
@@ -40,8 +40,8 @@ export class DriverController {
       const { driverId, lat, lng } = req.body;
       DispatchService.updateDriverLocation(driverId, lat, lng);
       res.json({ success: true });
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to update location.' });
     }
   }
 
@@ -50,8 +50,8 @@ export class DriverController {
       const { driverId, isOnline } = req.body;
       db.prepare('UPDATE driver_profiles SET is_online = ? WHERE user_id = ?').run(isOnline ? 1 : 0, driverId);
       res.json({ success: true, isOnline });
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to update online status.' });
     }
   }
 }

@@ -1,28 +1,22 @@
 import { Request, Response } from 'express';
 import { AuthService } from '../services/AuthService';
+import { AuthenticatedRequest } from '../middleware/auth';
 
 export class AuthController {
   static async signupCustomer(req: Request, res: Response): Promise<void> {
     try {
       const { name, email, phone, password, defaultAddress } = req.body;
-      if (!name || !email || !phone) {
-        res.status(400).json({ error: 'Name, email, and phone are required.' });
-        return;
-      }
       const result = await AuthService.registerCustomer({ name, email, phone, password, defaultAddress });
       res.status(201).json(result);
     } catch (err: any) {
-      res.status(400).json({ error: err.message || 'Registration failed.' });
+      const message = err.message?.includes('already exists') ? err.message : 'Registration failed.';
+      res.status(400).json({ error: message });
     }
   }
 
   static async signupDriver(req: Request, res: Response): Promise<void> {
     try {
       const { name, email, phone, password, vehicleType, vehiclePlate, licenseNumber, ghanaCardNumber, momoNumber } = req.body;
-      if (!name || !email || !phone || !vehiclePlate || !momoNumber) {
-        res.status(400).json({ error: 'All driver registration fields are required.' });
-        return;
-      }
       const result = await AuthService.registerDriver({
         name,
         email,
@@ -30,61 +24,55 @@ export class AuthController {
         password,
         vehicleType: vehicleType || 'Motorbike (150cc)',
         vehiclePlate,
-        licenseNumber: licenseNumber || 'DVLA-GH-PENDING',
-        ghanaCardNumber: ghanaCardNumber || 'GHA-PENDING',
+        licenseNumber,
+        ghanaCardNumber,
         momoNumber
       });
       res.status(201).json(result);
     } catch (err: any) {
-      res.status(400).json({ error: err.message || 'Driver onboarding failed.' });
+      const message = err.message?.includes('already registered') ? err.message : 'Driver onboarding failed.';
+      res.status(400).json({ error: message });
     }
   }
 
   static async login(req: Request, res: Response): Promise<void> {
     try {
       const { identifier, password } = req.body;
-      if (!identifier) {
-        res.status(400).json({ error: 'Email or phone number is required.' });
-        return;
-      }
       const result = await AuthService.login(identifier, password);
       res.json(result);
-    } catch (err: any) {
-      res.status(401).json({ error: err.message || 'Login failed.' });
+    } catch {
+      res.status(401).json({ error: 'Invalid credentials.' });
     }
   }
 
   static async verifyOtp(req: Request, res: Response): Promise<void> {
     try {
       const { phone, code } = req.body;
-      // In production / sandbox demo, accept any 4-digit code or '1234'
-      if (code && code.length === 4) {
+      // TODO: Integrate real OTP provider (e.g. Hubtel, Arkesel, Twilio)
+      if (code && code.length === 6 && /^\d{6}$/.test(code)) {
         res.json({ success: true, message: 'Phone verified successfully.' });
       } else {
-        res.status(400).json({ error: 'Invalid verification code.' });
+        res.status(400).json({ error: 'Invalid verification code. Must be 6 digits.' });
       }
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'OTP verification failed.' });
     }
   }
 
-  static async getMe(req: Request, res: Response): Promise<void> {
+  static async getMe(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const authHeader = req.headers.authorization;
-      if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        res.status(401).json({ error: 'Missing authorization token.' });
+      if (!req.user) {
+        res.status(401).json({ error: 'Authentication required.' });
         return;
       }
-      const token = authHeader.split(' ')[1];
-      const payload = AuthService.verifyToken(token);
-      if (!payload) {
-        res.status(401).json({ error: 'Invalid or expired token.' });
+      const userProfile = AuthService.getUserProfile(req.user.id);
+      if (!userProfile) {
+        res.status(404).json({ error: 'User not found.' });
         return;
       }
-      const userProfile = AuthService.getUserProfile(payload.id);
       res.json(userProfile);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+    } catch {
+      res.status(500).json({ error: 'An unexpected error occurred.' });
     }
   }
 }
