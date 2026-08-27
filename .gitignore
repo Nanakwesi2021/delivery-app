@@ -65,6 +65,12 @@ server/dist
 # SQLite database (contains PII and password hashes)
 server/data/
 
+# Capacitor native builds
+ios/App/Pods/
+ios/App/build/
+ios/App/App/public/
+android/app/build/
+
 # OS files
 .DS_Store
 Thumbs.db
