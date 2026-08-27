@@ -50,6 +50,16 @@ export const api = {
     return storeAuth(result);
   },
 
+  sendOtp: async (phone: string) => {
+    const res = await fetch(`${API_BASE}/auth/send-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone })
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Failed to send OTP');
+    return res.json();
+  },
+
   verifyOtp: async (phone: string, code: string) => {
     const res = await fetch(`${API_BASE}/auth/verify-otp`, {
       method: 'POST',
@@ -150,6 +160,56 @@ export const api = {
       headers: getAuthHeaders(),
       body: JSON.stringify({ offerId, driverId })
     });
+    return res.json();
+  },
+
+  // Payments (Paystack)
+  initializePayment: async (orderId: string, callbackUrl?: string) => {
+    const res = await fetch(`${API_BASE}/payments/initialize`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ orderId, callbackUrl })
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Payment initialization failed');
+    return res.json();
+  },
+
+  chargeMomo: async (orderId: string, momoNumber: string, momoProvider = 'mtn') => {
+    const res = await fetch(`${API_BASE}/payments/charge-momo`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ orderId, momoNumber, momoProvider })
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'MoMo charge failed');
+    return res.json();
+  },
+
+  verifyPayment: async (reference: string) => {
+    const res = await fetch(`${API_BASE}/payments/verify/${reference}`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Payment verification failed');
+    return res.json();
+  },
+
+  // Privacy & Data Rights (Ghana Act 843)
+  getMyData: async () => {
+    const res = await fetch(`${API_BASE}/privacy/my-data`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Failed to export data');
+    return res.json();
+  },
+
+  deleteMyAccount: async () => {
+    const res = await fetch(`${API_BASE}/privacy/delete-account`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ confirmation: 'DELETE MY ACCOUNT' })
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Failed to delete account');
+    localStorage.removeItem('freshbite_token');
+    localStorage.removeItem('freshbite_user');
     return res.json();
   }
 };

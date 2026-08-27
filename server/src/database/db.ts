@@ -131,6 +131,17 @@ export const db = {
         }
 
         // UPDATE handlers
+        if (sqlLower.includes('update orders set payment_status')) {
+          const [paymentStatus, orderId] = params;
+          const ord = store.orders.find((o) => o.id === orderId);
+          if (ord) {
+            ord.payment_status = paymentStatus;
+            ord.updated_at = new Date().toISOString();
+            saveToDisk();
+          }
+          return { changes: 1 };
+        }
+
         if (sqlLower.includes('update orders set status')) {
           const [newStatus, orderId] = params;
           const ord = store.orders.find((o) => o.id === orderId);
@@ -248,6 +259,34 @@ export const db = {
           return { changes: 1 };
         }
 
+        if (sqlLower.includes('delete from customer_profiles where user_id')) {
+          const [userId] = params;
+          store.customer_profiles = store.customer_profiles.filter((p) => p.user_id !== userId);
+          saveToDisk();
+          return { changes: 1 };
+        }
+
+        if (sqlLower.includes('delete from driver_profiles where user_id')) {
+          const [userId] = params;
+          store.driver_profiles = store.driver_profiles.filter((p) => p.user_id !== userId);
+          saveToDisk();
+          return { changes: 1 };
+        }
+
+        if (sqlLower.includes('delete from vendor_profiles where user_id')) {
+          const [userId] = params;
+          store.vendor_profiles = store.vendor_profiles.filter((p) => p.user_id !== userId);
+          saveToDisk();
+          return { changes: 1 };
+        }
+
+        if (sqlLower.includes('delete from users where id')) {
+          const [id] = params;
+          store.users = store.users.filter((u) => u.id !== id);
+          saveToDisk();
+          return { changes: 1 };
+        }
+
         return { changes: 1 };
       },
 
@@ -336,6 +375,11 @@ export const db = {
 
         if (sqlLower.includes('from menu_items')) {
           return store.menu_items;
+        }
+
+        if (sqlLower.includes('from orders where customer_id = ?')) {
+          const [customerId] = params;
+          return store.orders.filter((o) => o.customer_id === customerId);
         }
 
         if (sqlLower.includes('from orders order by created_at desc')) {

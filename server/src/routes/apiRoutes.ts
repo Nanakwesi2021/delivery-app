@@ -3,8 +3,10 @@ import { AuthController } from '../controllers/AuthController';
 import { OrderController } from '../controllers/OrderController';
 import { MenuController } from '../controllers/MenuController';
 import { DriverController } from '../controllers/DriverController';
+import { PaymentController } from '../controllers/PaymentController';
+import { PrivacyController } from '../controllers/PrivacyController';
 import { requireAuth, requireRole } from '../middleware/auth';
-import { validate, customerSignupSchema, driverSignupSchema, loginSchema, otpSchema, createOrderSchema, updateOrderStatusSchema, menuItemSchema, driverLocationSchema, offerActionSchema } from '../middleware/validate';
+import { validate, customerSignupSchema, driverSignupSchema, loginSchema, otpSchema, sendOtpSchema, createOrderSchema, updateOrderStatusSchema, menuItemSchema, driverLocationSchema, offerActionSchema, initPaymentSchema, chargeMomoSchema } from '../middleware/validate';
 import { db } from '../database/db';
 
 export const apiRouter = Router();
@@ -18,6 +20,7 @@ apiRouter.get('/health', (req, res) => {
 apiRouter.post('/auth/signup/customer', validate(customerSignupSchema), AuthController.signupCustomer);
 apiRouter.post('/auth/signup/driver', validate(driverSignupSchema), AuthController.signupDriver);
 apiRouter.post('/auth/login', validate(loginSchema), AuthController.login);
+apiRouter.post('/auth/send-otp', validate(sendOtpSchema), AuthController.sendOtp);
 apiRouter.post('/auth/verify-otp', validate(otpSchema), AuthController.verifyOtp);
 apiRouter.get('/auth/me', requireAuth, AuthController.getMe);
 
@@ -35,12 +38,22 @@ apiRouter.post('/orders', requireAuth, requireRole('customer'), validate(createO
 apiRouter.patch('/orders/:id/status', requireAuth, requireRole('kitchen', 'driver', 'admin'), validate(updateOrderStatusSchema), OrderController.updateStatus);
 apiRouter.post('/orders/:id/prep-checklist', requireAuth, requireRole('kitchen', 'admin'), OrderController.togglePrepChecklist);
 
+// Payments (Paystack)
+apiRouter.post('/payments/initialize', requireAuth, requireRole('customer'), validate(initPaymentSchema), PaymentController.initializePayment);
+apiRouter.post('/payments/charge-momo', requireAuth, requireRole('customer'), validate(chargeMomoSchema), PaymentController.chargeMomo);
+apiRouter.get('/payments/verify/:reference', requireAuth, PaymentController.verifyPayment);
+apiRouter.post('/payments/webhook', PaymentController.handleWebhook);
+
 // Driver Operations (authenticated, driver role)
 apiRouter.get('/drivers/:driverId/offers', requireAuth, requireRole('driver', 'admin'), DriverController.getOffers);
 apiRouter.post('/drivers/offers/accept', requireAuth, requireRole('driver'), validate(offerActionSchema), DriverController.acceptOffer);
 apiRouter.post('/drivers/offers/decline', requireAuth, requireRole('driver'), validate(offerActionSchema), DriverController.declineOffer);
 apiRouter.post('/drivers/location', requireAuth, requireRole('driver'), validate(driverLocationSchema), DriverController.updateLocation);
 apiRouter.post('/drivers/online', requireAuth, requireRole('driver'), DriverController.toggleOnline);
+
+// Privacy & Data Rights (Ghana Act 843)
+apiRouter.get('/privacy/my-data', requireAuth, PrivacyController.getMyData);
+apiRouter.post('/privacy/delete-account', requireAuth, PrivacyController.deleteMyAccount);
 
 // Admin Analytics (authenticated, admin role)
 apiRouter.get('/admin/overview', requireAuth, requireRole('admin'), (req, res) => {

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { AuthService } from '../services/AuthService';
+import { OtpService } from '../services/OtpService';
 import { AuthenticatedRequest } from '../middleware/auth';
 
 export class AuthController {
@@ -45,15 +46,33 @@ export class AuthController {
     }
   }
 
+  static async sendOtp(req: Request, res: Response): Promise<void> {
+    try {
+      const { phone } = req.body;
+      if (!phone) {
+        res.status(400).json({ error: 'Phone number is required.' });
+        return;
+      }
+      const result = await OtpService.sendOtp(phone);
+      if (!result.success) {
+        res.status(500).json({ error: result.message });
+        return;
+      }
+      res.json({ success: true, message: result.message });
+    } catch {
+      res.status(500).json({ error: 'Failed to send verification code.' });
+    }
+  }
+
   static async verifyOtp(req: Request, res: Response): Promise<void> {
     try {
       const { phone, code } = req.body;
-      // TODO: Integrate real OTP provider (e.g. Hubtel, Arkesel, Twilio)
-      if (code && code.length === 6 && /^\d{6}$/.test(code)) {
-        res.json({ success: true, message: 'Phone verified successfully.' });
-      } else {
-        res.status(400).json({ error: 'Invalid verification code. Must be 6 digits.' });
+      const result = OtpService.verifyOtp(phone, code);
+      if (!result.valid) {
+        res.status(400).json({ error: result.message });
+        return;
       }
+      res.json({ success: true, message: result.message });
     } catch {
       res.status(400).json({ error: 'OTP verification failed.' });
     }

@@ -98,3 +98,18 @@ export const offerActionSchema = z.object({
   offerId: z.string().min(1),
   driverId: z.string().min(1)
 });
+
+export const sendOtpSchema = z.object({
+  phone: z.string().min(10).max(15).regex(/^\+?[0-9]+$/)
+});
+
+export const initPaymentSchema = z.object({
+  orderId: z.string().min(1),
+  callbackUrl: z.string().url().optional()
+});
+
+export const chargeMomoSchema = z.object({
+  orderId: z.string().min(1),
+  momoNumber: z.string().min(10).max(15),
+  momoProvider: z.enum(['mtn', 'vod', 'tgo']).optional()
+});
