@@ -57,7 +57,7 @@ const POPULAR_ACCRA_AREAS = [
 ];
 
 export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({ onClose }) => {
-  const { customerProfile, updateCustomerProfile } = useApp();
+  const { customerProfile, updateCustomerProfile, isDemo } = useApp();
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedAddress, setSelectedAddress] = useState<string>(customerProfile.defaultAddress);
@@ -174,7 +174,8 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({ on
             )}
           </div>
 
-          {/* Current GPS Button */}
+          {/* Current GPS Button (demo only until real geolocation + address lookup lands) */}
+          {isDemo && (
           <button
             type="button"
             onClick={handleUseCurrentGps}
@@ -199,6 +200,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({ on
               GPS
             </span>
           </button>
+          )}
         </div>
 
         {/* Scrollable Content */}

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import {
   Product,
   SelectedCartItem,
@@ -13,6 +13,41 @@ import {
   AdminProfile
 } from '../types';
 import { MOCK_PRODUCTS, PROMO_CODES } from '../data/mockData';
+import { IS_DEMO, IS_LIVE } from '../config/mode';
+import {
+  api,
+  ApiError,
+  mapOffer,
+  mapOrder,
+  mapProduct,
+  onUnauthorized,
+  setTokenScope,
+  toServerRole,
+  getToken,
+  SessionUser,
+  StoreConfig
+} from '../services/api';
+import { connectRealtime } from '../services/realtime';
+
+/** Blank profile for live mode until the signed-in customer's details load. */
+const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
+  id: '',
+  name: '',
+  phone: '',
+  email: '',
+  isPhoneVerified: false,
+  defaultAddress: '',
+  savedAddresses: [],
+  favoritePayment: 'momo',
+  cutleryPreference: false,
+  dietaryNotes: ''
+};
+
+const LIVE_PROFILE_KEY = 'freshbite_live_customer_prefs';
+const EN_ROUTE_KEY = 'freshbite_en_route_orders';
+
+export type AuthStatus = 'checking' | 'signedOut' | 'signedIn';
+export type LoadStatus = 'loading' | 'ready' | 'error';
 
 const BROADCAST_CHANNEL_NAME = 'freshbite_realtime_channel';
 const STORAGE_KEY_ORDERS = 'freshbite_orders_state';
@@ -219,7 +254,7 @@ interface AppContextType {
     deliveryStreet: string;
     landmark?: string;
     specialInstructions?: string;
-  }) => Order;
+  }) => Promise<Order>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
   toggleItemPrepChecklist: (orderId: string, itemIndex: number) => void;
   // Kitchen State
@@ -239,6 +274,24 @@ interface AppContextType {
   // Device Frame View
   isDeviceFrame: boolean;
   setIsDeviceFrame: (frame: boolean) => void;
+  // Live backend
+  isDemo: boolean;
+  authStatus: AuthStatus;
+  session: SessionUser | null;
+  completeSignIn: (result: { user: SessionUser; token: string }) => Promise<void>;
+  signOut: () => void;
+  signInPrompt: boolean;
+  requestSignIn: () => void;
+  closeSignIn: () => void;
+  menuStatus: LoadStatus;
+  reloadMenu: () => void;
+  storeConfig: StoreConfig | null;
+  upsertOrder: (order: Order) => void;
+  refreshOrders: () => Promise<void>;
+  cancelOrder: (orderId: string) => Promise<void>;
+  notice: { text: string; tone: 'error' | 'info' } | null;
+  showNotice: (text: string, tone?: 'error' | 'info') => void;
+  clearNotice: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -262,6 +315,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const [role, setRoleState] = useState<Role>(getRoleFromPath);
+  // Each app keeps its own sign-in (see services/api.ts).
+  setTokenScope(role);
 
   const setRole = (newRole: Role) => {
     setRoleState(newRole);
@@ -292,6 +347,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 1. Customer Profile
   const [customerProfile, setCustomerProfileState] = useState<CustomerProfile>(() => {
+    if (IS_LIVE) {
+      // Only on-device preferences are kept locally; identity comes from the server.
+      try {
+        const prefs = JSON.parse(localStorage.getItem(LIVE_PROFILE_KEY) || '{}');
+        return { ...EMPTY_CUSTOMER_PROFILE, ...prefs, id: '', name: '', phone: '', email: '' };
+      } catch {
+        return EMPTY_CUSTOMER_PROFILE;
+      }
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY_CUSTOMER_PROFILE);
       return saved ? JSON.parse(saved) : DEFAULT_CUSTOMER_PROFILE;
@@ -343,6 +407,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCustomerProfile = (data: Partial<CustomerProfile>) => {
+    if (IS_LIVE) {
+      setCustomerProfileState((prev) => {
+        const updated = { ...prev, ...data };
+        try {
+          // Keep only on-device preferences locally.
+          const { id: _i, name: _n, phone: _p, email: _e, ...prefs } = updated;
+          localStorage.setItem(LIVE_PROFILE_KEY, JSON.stringify(prefs));
+        } catch {}
+        return updated;
+      });
+      const serverFields: { name?: string; email?: string; defaultAddress?: string } = {};
+      if (data.name !== undefined) serverFields.name = data.name;
+      if (data.email !== undefined) serverFields.email = data.email;
+      if (data.defaultAddress !== undefined) serverFields.defaultAddress = data.defaultAddress;
+      if (Object.keys(serverFields).length && session?.role === 'customer') {
+        api.updateMe(serverFields).catch(reportError);
+      }
+      return;
+    }
     setCustomerProfileState((prev) => {
       const updated = { ...prev, ...data };
       try {
@@ -388,6 +471,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Products state
   const [products, setProducts] = useState<Product[]>(() => {
+    if (IS_LIVE) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEY_PRODUCTS);
       return saved ? JSON.parse(saved) : MOCK_PRODUCTS;
@@ -398,6 +482,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Orders state
   const [orders, setOrders] = useState<Order[]>(() => {
+    if (IS_LIVE) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEY_ORDERS);
       return saved ? JSON.parse(saved) : DEFAULT_INITIAL_ORDERS;
@@ -408,6 +493,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Driver offers
   const [driverOffers, setDriverOffers] = useState<DriverJobOffer[]>(() => {
+    if (IS_LIVE) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEY_OFFERS);
       return saved ? JSON.parse(saved) : [];
@@ -425,9 +511,265 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [cart, setCart] = useState<SelectedCartItem[]>([]);
   const [appliedPromo, setAppliedPromo] = useState<string>('');
   const [promoDiscount, setPromoDiscount] = useState<number>(0);
-  const [activeOrder, setActiveOrder] = useState<Order | null>(orders[0] || null);
+  const [activeOrder, setActiveOrderState] = useState<Order | null>(IS_LIVE ? null : orders[0] || null);
+  const activeOrderIdRef = useRef<string | null>(activeOrder?.id ?? null);
+  const setActiveOrder = useCallback((order: Order | null) => {
+    activeOrderIdRef.current = order?.id ?? null;
+    setActiveOrderState(order);
+  }, []);
+
+  // ------------------------------------------------------------------
+  // LIVE MODE: session, data loading and realtime
+  // ------------------------------------------------------------------
+  const [authStatus, setAuthStatus] = useState<AuthStatus>(() => (IS_LIVE && getToken() ? 'checking' : IS_LIVE ? 'signedOut' : 'signedIn'));
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const [signInPrompt, setSignInPrompt] = useState(false);
+  const [menuStatus, setMenuStatus] = useState<LoadStatus>(IS_LIVE ? 'loading' : 'ready');
+  const [storeConfig, setStoreConfig] = useState<StoreConfig | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: 'error' | 'info' } | null>(null);
+  const enRouteRef = useRef<Set<string>>(
+    new Set((() => {
+      try {
+        return JSON.parse(sessionStorage.getItem(EN_ROUTE_KEY) || '[]') as string[];
+      } catch {
+        return [];
+      }
+    })())
+  );
+
+  const showNotice = useCallback((text: string, tone: 'error' | 'info' = 'error') => setNotice({ text, tone }), []);
+  const clearNotice = useCallback(() => setNotice(null), []);
+  const reportError = useCallback(
+    (err: unknown) => showNotice(err instanceof ApiError || err instanceof Error ? err.message : 'Something went wrong.'),
+    [showNotice]
+  );
+
+  /** Drivers mark "on my way" locally; the server only knows picked_up. */
+  const withLocalStatus = (o: Order): Order =>
+    o.status === 'picked_up' && enRouteRef.current.has(o.id) ? { ...o, status: 'en_route' } : o;
+
+  const upsertOrder = useCallback((incoming: Order) => {
+    const order = withLocalStatus(incoming);
+    setOrders((prev) => {
+      const idx = prev.findIndex((o) => o.id === order.id);
+      if (idx === -1) return [order, ...prev];
+      const next = prev.slice();
+      next[idx] = order;
+      return next;
+    });
+    if (activeOrderIdRef.current === order.id) setActiveOrderState(order);
+  }, []);
+
+  const replaceOrders = useCallback((list: Order[]) => {
+    const mapped = list.map(withLocalStatus);
+    setOrders(mapped);
+    const currentId = activeOrderIdRef.current;
+    if (currentId) {
+      const found = mapped.find((o) => o.id === currentId);
+      if (found) setActiveOrderState(found);
+    } else {
+      const inFlight = mapped.find((o) => !['delivered', 'declined'].includes(o.status));
+      if (inFlight) setActiveOrder(inFlight);
+    }
+  }, [setActiveOrder]);
+
+  const refreshOrders = useCallback(async () => {
+    if (!IS_LIVE || !getToken()) return;
+    try {
+      replaceOrders(await api.getOrders());
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 401)) reportError(err);
+    }
+  }, [replaceOrders, reportError]);
+
+  const reloadMenu = useCallback(() => {
+    if (!IS_LIVE) return;
+    setMenuStatus('loading');
+    Promise.all([api.getMenu(), api.getConfig()])
+      .then(([menu, config]) => {
+        setProducts(menu);
+        setStoreConfig(config);
+        setIsKitchenOnlineState(config.kitchenOpen);
+        setMenuStatus('ready');
+      })
+      .catch(() => setMenuStatus('error'));
+  }, []);
+
+  const applySession = useCallback((user: SessionUser, profile?: any) => {
+    setSession(user);
+    setAuthStatus('signedIn');
+    if (user.role === 'customer') {
+      setCustomerProfileState((prev) => ({
+        ...prev,
+        id: user.id,
+        name: profile?.name ?? user.name,
+        phone: profile?.phone ?? user.phone,
+        email: profile?.email ?? '',
+        isPhoneVerified: true,
+        defaultAddress: profile?.profile?.default_address || prev.defaultAddress || ''
+      }));
+    } else if (user.role === 'kitchen') {
+      setChefProfileState((prev) => ({ ...prev, id: user.id, name: user.name, phone: user.phone }));
+    } else if (user.role === 'driver') {
+      setDriverProfileState((prev) => ({
+        ...prev,
+        id: user.id,
+        name: user.name,
+        phone: user.phone,
+        vehicleType: profile?.profile?.vehicle_type || prev.vehicleType,
+        vehiclePlate: profile?.profile?.vehicle_plate || prev.vehiclePlate,
+        rating: Number(profile?.profile?.rating) || prev.rating,
+        totalDeliveries: Number(profile?.profile?.completed_deliveries) || 0,
+        todayEarnings: Number(profile?.profile?.today_earnings) || 0
+      }));
+      setIsDriverOnlineState(Boolean(profile?.profile?.is_online));
+    } else if (user.role === 'admin') {
+      setAdminProfileState((prev) => ({ ...prev, id: user.id, name: user.name, email: user.email, phone: user.phone }));
+    }
+  }, []);
+
+  const signOut = useCallback(() => {
+    api.logout();
+    setSession(null);
+    setAuthStatus(IS_LIVE ? 'signedOut' : 'signedIn');
+    if (IS_LIVE) {
+      setOrders([]);
+      setDriverOffers([]);
+      setActiveOrder(null);
+      setCustomerProfileState((prev) => ({ ...prev, id: '', name: '', phone: '', email: '' }));
+    }
+  }, [setActiveOrder]);
+
+  const completeSignIn = useCallback(async (result: { user: SessionUser; token: string }) => {
+    let profile: any = null;
+    try {
+      profile = await api.getMe();
+    } catch {
+      profile = null;
+    }
+    applySession(result.user, profile);
+    setSignInPrompt(false);
+  }, [applySession]);
+
+  // Restore a saved session and load the menu.
+  useEffect(() => {
+    if (!IS_LIVE) return;
+    reloadMenu();
+    const unsubscribe = onUnauthorized(() => {
+      setSession(null);
+      setAuthStatus('signedOut');
+      showNotice('Your session ended. Please sign in again.', 'info');
+    });
+    if (!getToken()) return unsubscribe;
+    api
+      .getMe()
+      .then((me) => applySession({ id: me.id, name: me.name, email: me.email, phone: me.phone, role: me.role }, me))
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthStatus('signedOut');
+        } else {
+          // Offline or server down: keep the token and try again later.
+          setAuthStatus('signedOut');
+          reportError(err);
+        }
+      });
+    return unsubscribe;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Load role data and subscribe to realtime events once signed in.
+  useEffect(() => {
+    if (!IS_LIVE || !session) return;
+    const token = getToken();
+    if (!token) return;
+
+    refreshOrders();
+    if (session.role === 'driver') {
+      api.getMyOffers().then(setDriverOffers).catch(() => undefined);
+    }
+
+    let socket: Awaited<ReturnType<typeof connectRealtime>> | null = null;
+    let disposed = false;
+    connectRealtime(token).then((s) => {
+      if (disposed) {
+        s.disconnect();
+        return;
+      }
+      socket = s;
+      socket.on('connect', () => {
+        // Catch up on anything missed while disconnected.
+        refreshOrders();
+      });
+      socket.on('ORDER_UPDATED', (raw: any) => {
+        const order = mapOrder(raw);
+        upsertOrder(order);
+        if (session.role === 'driver' && order.driver?.id === session.id) {
+          setDriverOffers((prev) => prev.filter((o) => o.orderId !== order.id));
+        }
+      });
+      socket.on('NEW_ORDER_ALERT', () => {
+        if (session.role === 'kitchen') setKitchenNewOrderAlert(true);
+      });
+      socket.on('NEW_JOB_OFFER', (raw: any) => {
+        const offer = mapOffer(raw);
+        setDriverOffers((prev) => [offer, ...prev.filter((o) => o.id !== offer.id)]);
+      });
+      socket.on('SYNC_PRODUCTS', (list: any[]) => setProducts(list.map(mapProduct)));
+      socket.on('KITCHEN_STATUS', ({ isOpen }: { isOpen: boolean }) => {
+        setIsKitchenOnlineState(isOpen);
+        setStoreConfig((prev) => (prev ? { ...prev, kitchenOpen: isOpen } : prev));
+      });
+      socket.on('DRIVER_LOCATION_UPDATE', ({ driverId, lat, lng }: { driverId: string; lat: number; lng: number }) => {
+        setOrders((prev) =>
+          prev.map((o) => (o.driver?.id === driverId ? { ...o, driver: { ...o.driver, lat, lng } } : o))
+        );
+      });
+    });
+
+    // Phones suspend background tabs: refresh when the app comes back.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshOrders();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisible);
+      socket?.disconnect();
+    };
+  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Drivers share their position while online so the customer and ops can follow the ride.
+  useEffect(() => {
+    if (!IS_LIVE || session?.role !== 'driver' || !isDriverOnline || !('geolocation' in navigator)) return;
+    let last = 0;
+    const id = navigator.geolocation.watchPosition(
+      (pos) => {
+        const now = Date.now();
+        if (now - last < 10_000) return;
+        last = now;
+        api.sendLocation(pos.coords.latitude, pos.coords.longitude).catch(() => undefined);
+      },
+      () => undefined,
+      { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 }
+    );
+    return () => navigator.geolocation.clearWatch(id);
+  }, [session, isDriverOnline]);
+
+  const requestSignIn = useCallback(() => setSignInPrompt(true), []);
+  const closeSignIn = useCallback(() => setSignInPrompt(false), []);
+
+  const cancelOrder = useCallback(async (orderId: string) => {
+    if (!IS_LIVE) return;
+    try {
+      upsertOrder(await api.cancelOrder(orderId));
+    } catch (err) {
+      reportError(err);
+      throw err;
+    }
+  }, [upsertOrder, reportError]);
 
   useEffect(() => {
+    if (IS_LIVE) return;
     const channel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
     broadcastChannelRef.current = channel;
 
@@ -486,11 +828,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setIsKitchenOnline = (online: boolean) => {
     setIsKitchenOnlineState(online);
+    if (IS_LIVE) {
+      api.setKitchenOpen(online).catch((err) => {
+        setIsKitchenOnlineState(!online);
+        reportError(err);
+      });
+      return;
+    }
     broadcastSync('SYNC_KITCHEN_STATUS', online);
   };
 
   const setIsDriverOnline = (online: boolean) => {
     setIsDriverOnlineState(online);
+    if (IS_LIVE) {
+      api.setDriverOnline(online)
+        .then(() => (online ? api.getMyOffers().then(setDriverOffers) : setDriverOffers([])))
+        .catch((err) => {
+          setIsDriverOnlineState(!online);
+          reportError(err);
+        });
+      return;
+    }
     broadcastSync('SYNC_DRIVER_STATUS', online);
   };
 
@@ -504,23 +862,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             changed = true;
             return {
               ...ord,
-              prepSecondsElapsed: ord.prepSecondsElapsed + 1
+              // Live: derive from the server's accept time so background tabs don't drift.
+              prepSecondsElapsed:
+                IS_LIVE && ord.acceptedAt
+                  ? Math.max(0, Math.round((Date.now() - ord.acceptedAt) / 1000))
+                  : ord.prepSecondsElapsed + 1
             };
           }
           return ord;
         });
-        if (changed) {
+        if (changed && IS_DEMO) {
           try {
             localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(next));
           } catch {}
         }
-        return next;
+        return changed ? next : prev;
       });
     }, 1000);
     return () => clearInterval(timer);
   }, []);
 
   const toggleProductAvailability = (productId: string) => {
+    if (IS_LIVE) {
+      setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, isAvailable: !p.isAvailable } : p)));
+      api.toggleProduct(productId).then(setProducts).catch((err) => {
+        reportError(err);
+        reloadMenu();
+      });
+      return;
+    }
     const updated = products.map((p) =>
       p.id === productId ? { ...p, isAvailable: !p.isAvailable } : p
     );
@@ -528,6 +898,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addProduct = (productData: Omit<Product, 'id' | 'rating' | 'orderCount'>) => {
+    if (IS_LIVE) {
+      api.addProduct({
+        ...productData,
+        sizes: productData.sizes?.length ? productData.sizes : [{ name: 'Regular', priceDelta: 0 }],
+        addons: productData.addons || []
+      }).then(setProducts).catch(reportError);
+      return;
+    }
     const newProduct: Product = {
       ...productData,
       id: `prod-${Date.now()}`,
@@ -547,6 +925,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const editProduct = (productId: string, updatedData: Partial<Product>) => {
+    if (IS_LIVE) {
+      const current = products.find((p) => p.id === productId);
+      if (!current) return;
+      api.editProduct(productId, { ...current, ...updatedData }).then(setProducts).catch(reportError);
+      return;
+    }
     const updated = products.map((p) =>
       p.id === productId ? { ...p, ...updatedData } : p
     );
@@ -554,6 +938,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteProduct = (productId: string) => {
+    if (IS_LIVE) {
+      api.deleteProduct(productId).then(setProducts).catch(reportError);
+      return;
+    }
     const updated = products.filter((p) => p.id !== productId);
     saveProducts(updated);
   };
@@ -604,7 +992,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const cartSubtotal = cart.reduce((acc, item) => acc + item.lineTotal, 0);
   const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
-  const baseFee = adminProfile?.baseDeliveryFeeGhs ?? 10.0;
+  const baseFee = IS_LIVE ? storeConfig?.deliveryFeeGhs ?? 10 : adminProfile?.baseDeliveryFeeGhs ?? 10.0;
   const deliveryFee = cartSubtotal > 0 ? (appliedPromo === 'FREEDELIVERY' ? 0 : baseFee) : 0;
   const grandTotal = Math.max(0, cartSubtotal + deliveryFee - promoDiscount);
 
@@ -623,12 +1011,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPromoDiscount(0);
   };
 
-  const placeOrder = (details: {
+  const placeOrder = async (details: {
     paymentMethod: 'momo' | 'card' | 'cash';
     deliveryStreet: string;
     landmark?: string;
     specialInstructions?: string;
-  }): Order => {
+  }): Promise<Order> => {
+    if (IS_LIVE) {
+      // The server prices the order from its menu; we only send what was chosen.
+      const order = await api.createOrder({
+        items: cart.map((c) => ({
+          productId: c.product.id,
+          sizeId: c.selectedSize.id || c.selectedSize.name,
+          addonIds: c.selectedAddons.map((a) => a.id),
+          quantity: c.quantity,
+          specialInstructions: c.specialInstructions || undefined
+        })),
+        paymentMethod: details.paymentMethod,
+        promoCode: appliedPromo || undefined,
+        deliveryAddress: { street: details.deliveryStreet.trim(), city: 'Accra', landmark: details.landmark?.trim() || undefined },
+        specialInstructions: details.specialInstructions?.trim() || undefined
+      });
+      upsertOrder(order);
+      setActiveOrder(order);
+      clearCart();
+      if (details.deliveryStreet.trim() && details.deliveryStreet.trim() !== customerProfile.defaultAddress) {
+        updateCustomerProfile({ defaultAddress: details.deliveryStreet.trim() });
+      }
+      return order;
+    }
     const randomNum = Math.floor(1000 + Math.random() * 9000);
     const newPrepList: OrderItemPrepStatus[] = cart.map((c, index) => ({
       itemIndex: index,
@@ -681,6 +1092,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const dismissKitchenAlert = () => setKitchenNewOrderAlert(false);
 
   const updateOrderStatus = (orderId: string, status: OrderStatus) => {
+    if (IS_LIVE) {
+      const current = orders.find((o) => o.id === orderId);
+      if (status === 'en_route') {
+        // Server has no separate "on the way" step; remember it on this device.
+        enRouteRef.current.add(orderId);
+        try {
+          sessionStorage.setItem(EN_ROUTE_KEY, JSON.stringify([...enRouteRef.current]));
+        } catch {}
+        if (current) upsertOrder({ ...current, status: 'picked_up' });
+        return;
+      }
+      (async () => {
+        // The kitchen's single "Accept & start cooking" tap is two server steps.
+        if (status === 'preparing' && current?.status === 'pending') {
+          upsertOrder(await api.updateOrderStatus(orderId, 'accepted'));
+        }
+        upsertOrder(await api.updateOrderStatus(orderId, status));
+      })().catch((err) => {
+        reportError(err);
+        refreshOrders();
+      });
+      return;
+    }
     const updatedOrders = orders.map((ord) => {
       if (ord.id === orderId) {
         const updated = { ...ord, status };
@@ -730,6 +1164,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleItemPrepChecklist = (orderId: string, itemIndex: number) => {
+    if (IS_LIVE) {
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? { ...o, itemPrepList: o.itemPrepList.map((it, i) => (i === itemIndex ? { ...it, isCompleted: !it.isCompleted } : it)) }
+            : o
+        )
+      );
+      api.togglePrepItem(orderId, itemIndex).then(upsertOrder).catch(reportError);
+      return;
+    }
     const updatedOrders = orders.map((ord) => {
       if (ord.id === orderId) {
         const updatedPrep = ord.itemPrepList.map((item, idx) =>
@@ -743,6 +1188,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const acceptDriverJobOffer = (offerId: string) => {
+    if (IS_LIVE) {
+      api.acceptOffer(offerId)
+        .then((order) => {
+          setDriverOffers((prev) => prev.filter((o) => o.id !== offerId));
+          upsertOrder(order);
+        })
+        .catch((err) => {
+          setDriverOffers((prev) => prev.filter((o) => o.id !== offerId));
+          reportError(err);
+        });
+      return;
+    }
     const offer = driverOffers.find((o) => o.id === offerId);
     if (offer) {
       const updatedOrders = orders.map((ord) => {
@@ -769,6 +1226,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const declineDriverJobOffer = (offerId: string) => {
+    if (IS_LIVE) {
+      setDriverOffers((prev) => prev.filter((o) => o.id !== offerId));
+      api.declineOffer(offerId).catch(() => undefined);
+      return;
+    }
     saveOffers(driverOffers.filter((o) => o.id !== offerId));
   };
 
@@ -798,10 +1260,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsDriverOnline(true);
   };
 
-  const driverActiveDelivery =
-    orders.find(
-      (o) => o.status === 'ready' || o.status === 'picked_up' || o.status === 'en_route'
-    ) || null;
+  const driverActiveDelivery = IS_LIVE
+    ? orders.find(
+        (o) =>
+          o.driver?.id === session?.id &&
+          ['accepted', 'preparing', 'ready', 'picked_up', 'en_route'].includes(o.status)
+      ) || null
+    : orders.find(
+        (o) => o.status === 'ready' || o.status === 'picked_up' || o.status === 'en_route'
+      ) || null;
 
   const completeDriverDelivery = (orderId: string) => {
     updateOrderStatus(orderId, 'delivered');
@@ -832,7 +1299,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             updateCustomerProfile(val);
           }
         },
-        isOnboarded,
+        isOnboarded: IS_LIVE ? authStatus === 'signedIn' : isOnboarded,
         setIsOnboarded,
         products,
         toggleProductAvailability,
@@ -867,11 +1334,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         driverOffers,
         acceptDriverJobOffer,
         declineDriverJobOffer,
-        simulateIncomingOffer,
+        simulateIncomingOffer: IS_DEMO ? simulateIncomingOffer : undefined,
         driverActiveDelivery,
         completeDriverDelivery,
-        isDeviceFrame,
-        setIsDeviceFrame
+        isDeviceFrame: IS_DEMO && isDeviceFrame,
+        setIsDeviceFrame,
+        isDemo: IS_DEMO,
+        authStatus,
+        session,
+        completeSignIn,
+        signOut,
+        signInPrompt,
+        requestSignIn,
+        closeSignIn,
+        menuStatus,
+        reloadMenu,
+        storeConfig,
+        upsertOrder,
+        refreshOrders,
+        cancelOrder,
+        notice,
+        showNotice,
+        clearNotice
       }}
     >
       {children}

@@ -40,33 +40,28 @@ export const loginSchema = z.object({
 });
 
 export const otpSchema = z.object({
-  phone: z.string().min(10).max(15),
+  phone: z.string().min(9).max(16),
   code: z.string().length(6)
 });
 
+// The client sends only what was chosen; the server looks up prices from the menu
+// and computes every total itself, so amounts cannot be tampered with.
 export const createOrderSchema = z.object({
-  customerId: z.string().min(1),
-  customerName: z.string().min(1).max(100),
-  customerPhone: z.string().min(10).max(15),
   items: z.array(z.object({
-    product: z.any(),
-    selectedSize: z.any().optional(),
-    selectedAddons: z.array(z.any()).optional().default([]),
+    productId: z.string().min(1).max(100),
+    sizeId: z.string().max(100).optional(),
+    addonIds: z.array(z.string().max(100)).max(20).optional().default([]),
     quantity: z.number().int().min(1).max(50),
     specialInstructions: z.string().max(500).optional()
-  })).min(1).max(100),
-  subtotal: z.number().min(0),
-  deliveryFee: z.number().min(0),
-  tax: z.number().min(0),
-  discount: z.number().min(0).optional(),
-  total: z.number().min(0),
+  })).min(1).max(50),
   paymentMethod: z.enum(['momo', 'card', 'cash']),
+  promoCode: z.string().max(40).optional(),
   deliveryAddress: z.object({
-    street: z.string().min(1).max(500),
-    city: z.string().min(1).max(100),
+    street: z.string().min(3).max(500),
+    city: z.string().min(1).max(100).optional().default('Accra'),
     landmark: z.string().max(500).optional(),
-    lat: z.number().optional(),
-    lng: z.number().optional()
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional()
   }),
   specialInstructions: z.string().max(1000).optional()
 });
@@ -89,18 +84,43 @@ export const menuItemSchema = z.object({
 });
 
 export const driverLocationSchema = z.object({
-  driverId: z.string().min(1),
+  driverId: z.string().min(1).optional(),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180)
 });
 
 export const offerActionSchema = z.object({
   offerId: z.string().min(1),
-  driverId: z.string().min(1)
+  driverId: z.string().min(1).optional()
+});
+
+export const phoneSignupSchema = z.object({
+  verificationToken: z.string().min(10).max(2000),
+  name: z.string().trim().min(2).max(100),
+  email: z.string().email().max(150).optional().or(z.literal('')),
+  defaultAddress: z.string().max(500).optional()
+});
+
+export const profileUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+  email: z.string().email().max(150).optional().or(z.literal('')),
+  defaultAddress: z.string().max(500).optional()
+});
+
+export const kitchenStatusSchema = z.object({
+  isOpen: z.boolean()
+});
+
+export const driverOnlineSchema = z.object({
+  isOnline: z.boolean()
+});
+
+export const prepChecklistSchema = z.object({
+  itemIndex: z.number().int().min(0).max(100)
 });
 
 export const sendOtpSchema = z.object({
-  phone: z.string().min(10).max(15).regex(/^\+?[0-9]+$/)
+  phone: z.string().min(9).max(16).regex(/^\+?[0-9 ]+$/)
 });
 
 export const initPaymentSchema = z.object({

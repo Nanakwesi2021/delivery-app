@@ -4,11 +4,12 @@
   "description": "FreshBite Food Delivery & Logistics Real-Time Backend (Uber Eats & DoorDash standard)",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "dev": "NODE_ENV=development ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "set-password": "node -r ts-node/register/transpile-only src/scripts/setPassword.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

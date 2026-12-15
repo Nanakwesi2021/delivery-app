@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { API_BASE, api } from '../../services/api';
 import {
   LayoutDashboard,
   UtensilsCrossed,
@@ -55,7 +56,8 @@ export const AdminDashboard: React.FC = () => {
     isKitchenOnline,
     setIsKitchenOnline,
     adminProfile,
-    updateAdminProfile
+    updateAdminProfile,
+    isDemo
   } = useApp();
 
   const [activeNav, setActiveNav] = useState<
@@ -102,7 +104,7 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handleCopyWebhook = () => {
-    navigator.clipboard.writeText('https://api.freshbite.gh/v1/webhooks/paystack');
+    navigator.clipboard.writeText(`${API_BASE}/payments/webhook`);
     setIsCopiedWebhook(true);
     setTimeout(() => setIsCopiedWebhook(false), 2000);
   };
@@ -136,7 +138,7 @@ export const AdminDashboard: React.FC = () => {
   const [formName, setFormName] = useState<string>('');
   const [formDesc, setFormDesc] = useState<string>('');
   const [formPrice, setFormPrice] = useState<number>(40);
-  const [formCategory, setFormCategory] = useState<'Burgers' | 'Wraps' | 'Sides' | 'Drinks' | 'Smoothies'>('Burgers');
+  const [formCategory, setFormCategory] = useState<string>('Burgers');
   const [formImage, setFormImage] = useState<string>('https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80');
   const [formAvailable, setFormAvailable] = useState<boolean>(true);
 
@@ -203,10 +205,34 @@ export const AdminDashboard: React.FC = () => {
 
   const activeOrders = orders.filter((o) => o.status !== 'delivered' && o.status !== 'declined');
   const completedOrders = orders.filter((o) => o.status === 'delivered');
-  const todayRevenue = orders.reduce((sum, o) => sum + o.total, 3840.0);
+  // Demo keeps its showcase numbers; live computes everything from real orders.
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const todaysOrders = orders.filter((o) => o.createdAt >= startOfToday.getTime() && o.status !== 'declined');
+  const todayRevenue = isDemo
+    ? orders.reduce((sum, o) => sum + o.total, 3840.0)
+    : todaysOrders
+        .filter((o) => o.paymentStatus === 'paid' || o.status === 'delivered')
+        .reduce((sum, o) => sum + o.total, 0);
 
-  // Mean prep time calculation
-  const avgPrepMins = 16.4;
+  const prepSamples = orders
+    .filter((o) => o.acceptedAt && o.readyAt && o.readyAt > o.acceptedAt)
+    .map((o) => (o.readyAt! - o.acceptedAt!) / 60000);
+  const avgPrepMins: number | null = isDemo
+    ? 16.4
+    : prepSamples.length
+      ? Math.round((prepSamples.reduce((a, b) => a + b, 0) / prepSamples.length) * 10) / 10
+      : null;
+
+  const [onlineDrivers, setOnlineDrivers] = useState<number | null>(null);
+  useEffect(() => {
+    if (isDemo) return;
+    const load = () => api.getAdminOverview().then((o) => setOnlineDrivers(o.onlineDrivers)).catch(() => undefined);
+    load();
+    const t = setInterval(load, 30_000);
+    return () => clearInterval(t);
+  }, [isDemo]);
+  const ridersDelivering = orders.filter((o) => ['picked_up', 'en_route'].includes(o.status)).length;
 
   const navItems = [
     { id: 'operations', label: 'Live Operations', icon: <LayoutDashboard className="w-4 h-4" /> },
@@ -366,7 +392,7 @@ export const AdminDashboard: React.FC = () => {
 
               <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0] shadow-xs">
                 <span className="text-xs text-[#ABABAB] block font-medium">Avg. Prep Time</span>
-                <p className="text-2xl font-black text-[#000000] mt-1">{avgPrepMins} min</p>
+                <p className="text-2xl font-black text-[#000000] mt-1">{avgPrepMins === null ? '—' : `${avgPrepMins} min`}</p>
                 <span className="text-[10px] text-[#545454] mt-1 block">
                   Target: &lt; 20 min
                 </span>
@@ -376,15 +402,17 @@ export const AdminDashboard: React.FC = () => {
                 <span className="text-xs text-[#ABABAB] block font-medium">Today's Revenue</span>
                 <p className="text-2xl font-black text-[#000000] mt-1">GHS {todayRevenue.toFixed(2)}</p>
                 <span className="text-[10px] text-[#06C167] font-semibold mt-1 block">
-                  +24% vs yesterday
+                  {isDemo ? '+24% vs yesterday' : `${todaysOrders.length} order${todaysOrders.length === 1 ? '' : 's'} today`}
                 </span>
               </div>
 
               <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0] shadow-xs">
                 <span className="text-xs text-[#ABABAB] block font-medium">Online Drivers</span>
-                <p className="text-2xl font-black text-[#000000] mt-1">12 Riders</p>
+                <p className="text-2xl font-black text-[#000000] mt-1">
+                  {isDemo ? '12 Riders' : onlineDrivers === null ? '—' : `${onlineDrivers} Rider${onlineDrivers === 1 ? '' : 's'}`}
+                </p>
                 <span className="text-[10px] text-[#545454] mt-1 block">
-                  8 delivering • 4 available
+                  {isDemo ? '8 delivering • 4 available' : `${ridersDelivering} delivering now`}
                 </span>
               </div>
             </div>
@@ -392,7 +420,8 @@ export const AdminDashboard: React.FC = () => {
             {/* Split layout: Live Map (7.3) & Recent Orders Panel (7.4) */}
             {/* Split layout: Live Map (7.3) & Recent Orders Panel (7.4) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
-              {/* 7.3 Live Map */}
+              {/* 7.3 Live Map: illustrative fleet with sample riders, so demo only for now */}
+              {isDemo && (
               <div className="lg:col-span-7 bg-white min-w-0 overflow-hidden rounded-[16px] border border-[#F0F0F0] p-4 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
@@ -551,8 +580,10 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
+              )}
+
               {/* 7.4 Recent Orders Panel */}
-              <div className="lg:col-span-5 bg-white min-w-0 rounded-[12px] border border-[#F0F0F0] p-4 flex flex-col shadow-xs">
+              <div className={`${isDemo ? 'lg:col-span-5' : 'lg:col-span-12'} bg-white min-w-0 rounded-[12px] border border-[#F0F0F0] p-4 flex flex-col shadow-xs`}>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-extrabold text-[#000000] uppercase tracking-wider">
                     Recent Orders ({orders.length})
@@ -1087,7 +1118,7 @@ export const AdminDashboard: React.FC = () => {
                       <input
                         type="text"
                         readOnly
-                        value="https://api.freshbite.gh/v1/webhooks/paystack"
+                        value={`${API_BASE}/payments/webhook`}
                         className="w-full font-mono text-[10px] px-2.5 py-1.5 rounded-[6px] bg-white border border-[#E0E0E0] text-black"
                       />
                       <button

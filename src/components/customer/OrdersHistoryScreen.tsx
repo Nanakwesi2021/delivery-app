@@ -8,7 +8,7 @@ interface OrdersHistoryScreenProps {
 }
 
 export const OrdersHistoryScreen: React.FC<OrdersHistoryScreenProps> = ({ onSelectOrder }) => {
-  const { orders } = useApp();
+  const { orders, isDemo, authStatus, requestSignIn } = useApp();
 
   const STATUS_LABEL: Record<Order['status'], string> = {
     pending: 'Awaiting kitchen',
@@ -18,8 +18,13 @@ export const OrdersHistoryScreen: React.FC<OrdersHistoryScreenProps> = ({ onSele
     picked_up: 'Picked up',
     en_route: 'On the way',
     delivered: 'Delivered',
-    declined: 'Declined'
+    declined: isDemo ? 'Declined' : 'Cancelled'
   };
+
+  const labelFor = (o: Order) =>
+    !isDemo && o.status === 'pending' && o.paymentMethod !== 'cash' && o.paymentStatus !== 'paid'
+      ? 'Awaiting payment'
+      : STATUS_LABEL[o.status];
 
   const sorted = [...orders].sort(
     (a, b) => b.createdAt - a.createdAt
@@ -33,7 +38,19 @@ export const OrdersHistoryScreen: React.FC<OrdersHistoryScreenProps> = ({ onSele
       </div>
 
       <div className="flex-1 scroll-area p-4 no-scrollbar">
-        {sorted.length === 0 ? (
+        {!isDemo && authStatus !== 'signedIn' ? (
+          <div className="py-16 text-center space-y-3">
+            <p className="text-sm font-bold text-black">Sign in to see your orders</p>
+            <p className="text-xs text-[#545454]">Use the phone number you order with.</p>
+            <button
+              type="button"
+              onClick={requestSignIn}
+              className="px-5 min-h-[44px] rounded-full bg-black text-white text-sm font-bold"
+            >
+              Sign in
+            </button>
+          </div>
+        ) : sorted.length === 0 ? (
           <div className="py-16 text-center space-y-2">
             <div className="w-12 h-12 mx-auto rounded-full bg-[#F6F6F6] flex items-center justify-center text-black">
               <RotateCcw className="w-5 h-5" aria-hidden />
@@ -64,7 +81,7 @@ export const OrdersHistoryScreen: React.FC<OrdersHistoryScreenProps> = ({ onSele
                           isActive ? 'bg-[#000000] text-white' : 'bg-[#F6F6F6] text-[#545454]'
                         }`}
                       >
-                        {STATUS_LABEL[ord.status] ?? ord.status.replace(/_/g, ' ')}
+                        {labelFor(ord) ?? ord.status.replace(/_/g, ' ')}
                       </span>
                     </div>
 

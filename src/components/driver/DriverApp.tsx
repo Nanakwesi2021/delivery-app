@@ -35,15 +35,19 @@ export const DriverApp: React.FC = () => {
     driverActiveDelivery,
     updateOrderStatus,
     completeDriverDelivery,
-    driverProfile
+    driverProfile,
+    isDemo
   } = useApp();
+  // Offers that timed out on this device (live): hidden here; the server re-offers them later.
+  const [expiredOfferIds, setExpiredOfferIds] = useState<Set<string>>(() => new Set());
+  const [offerTotal, setOfferTotal] = useState<number>(30);
 
   const [currentOffer, setCurrentOffer] = useState<DriverJobOffer | null>(null);
   const [countdown, setCountdown] = useState<number>(30);
   const [showDriverProfile, setShowDriverProfile] = useState<boolean>(false);
   const [showInAppCall, setShowInAppCall] = useState<boolean>(false);
   const [showHeatmap, setShowHeatmap] = useState<boolean>(true);
-  const [liveSeconds, setLiveSeconds] = useState<number>(11640); // Shift timer (e.g. 3h 14m)
+  const [liveSeconds, setLiveSeconds] = useState<number>(isDemo ? 11640 : 0); // Shift timer
   const [riderCoord, setRiderCoord] = useState<{ x: number; y: number; heading: number }>({
     x: 100,
     y: 280,
@@ -111,14 +115,20 @@ export const DriverApp: React.FC = () => {
 
   // Monitor incoming offers and trigger modal
   useEffect(() => {
-    if (driverOffers.length > 0 && isDriverOnline && !driverActiveDelivery) {
-      setCurrentOffer(driverOffers[0]);
-      setCountdown(30);
+    const next = driverOffers.find((o) => !expiredOfferIds.has(o.id));
+    if (next && isDriverOnline && !driverActiveDelivery) {
+      if (currentOffer?.id === next.id) return;
+      const seconds = next.expiresAt
+        ? Math.max(1, Math.round((next.expiresAt - Date.now()) / 1000))
+        : next.expiresInSeconds || 30;
+      setCurrentOffer(next);
+      setCountdown(seconds);
+      setOfferTotal(seconds);
       playDispatchChime();
     } else {
       setCurrentOffer(null);
     }
-  }, [driverOffers, isDriverOnline, driverActiveDelivery]);
+  }, [driverOffers, isDriverOnline, driverActiveDelivery, expiredOfferIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Offer countdown timer
   useEffect(() => {
@@ -126,7 +136,8 @@ export const DriverApp: React.FC = () => {
     const timer = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
-          declineDriverJobOffer(currentOffer.id);
+          if (isDemo) declineDriverJobOffer(currentOffer.id);
+          else setExpiredOfferIds((ids) => new Set(ids).add(currentOffer.id));
           setCurrentOffer(null);
           return 30;
         }
@@ -157,7 +168,7 @@ export const DriverApp: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#34C759] animate-pulse" />
                 <span className="text-xs font-extrabold uppercase tracking-widest text-[#34C759]">
-                  {driverActiveDelivery.status === 'ready'
+                  {['accepted', 'preparing', 'ready'].includes(driverActiveDelivery.status)
                     ? 'HEAD TO OSU KITCHEN'
                     : 'EN ROUTE TO CUSTOMER'}
                 </span>
@@ -167,7 +178,8 @@ export const DriverApp: React.FC = () => {
               </span>
             </div>
 
-            {/* Turn-by-Turn Guidance Banner */}
+            {/* Directions: demo shows a scripted banner; live opens Google Maps */}
+            {isDemo ? (
             <div className="flex items-center gap-3 bg-white/5 p-3 rounded-[16px] border border-white/10">
               <div className="w-10 h-10 rounded-xl bg-white text-black flex items-center justify-center font-black shrink-0">
                 <Navigation className="w-5 h-5 text-black" />
@@ -179,6 +191,32 @@ export const DriverApp: React.FC = () => {
                 </p>
               </div>
             </div>
+            ) : (() => {
+              const toKitchen = ['accepted', 'preparing', 'ready'].includes(driverActiveDelivery.status);
+              const destination = toKitchen
+                ? 'Oxford Street, Osu, Accra'
+                : [driverActiveDelivery.deliveryAddress.street, driverActiveDelivery.deliveryAddress.landmark, 'Accra']
+                    .filter(Boolean)
+                    .join(', ');
+              return (
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&destination=${encodeURIComponent(destination)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 bg-white/5 p-3 rounded-[16px] border border-white/10 hover:bg-white/10"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-white text-black flex items-center justify-center font-black shrink-0">
+                    <Navigation className="w-5 h-5 text-black" aria-hidden />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-extrabold text-white">
+                      {toKitchen ? 'Directions to the kitchen' : 'Directions to the customer'}
+                    </p>
+                    <p className="text-[11px] text-white/60 truncate">{destination}</p>
+                  </div>
+                </a>
+              );
+            })()}
           </div>
 
           {/* Stylized Vector Route Canvas with Real-Time Marker Drift */}
@@ -236,6 +274,16 @@ export const DriverApp: React.FC = () => {
             </div>
 
             {/* Action Buttons based on state */}
+            {(driverActiveDelivery.status === 'accepted' || driverActiveDelivery.status === 'preparing') && (
+              <div
+                role="status"
+                className="w-full bg-white/10 text-white font-bold py-3.5 rounded-[16px] text-xs flex items-center justify-center gap-2 border border-white/15"
+              >
+                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" aria-hidden />
+                <span>Kitchen is still cooking. Pickup unlocks when it’s packed.</span>
+              </div>
+            )}
+
             {driverActiveDelivery.status === 'ready' && (
               <button
                 onClick={() => updateOrderStatus(driverActiveDelivery.id, 'picked_up')}
@@ -537,7 +585,7 @@ export const DriverApp: React.FC = () => {
               <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-white transition-all duration-1000"
-                  style={{ width: `${(countdown / 30) * 100}%` }}
+                  style={{ width: `${(countdown / offerTotal) * 100}%` }}
                 />
               </div>
             </div>

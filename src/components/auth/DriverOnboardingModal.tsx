@@ -10,6 +10,7 @@ interface DriverOnboardingModalProps {
 export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ onClose }) => {
   const { updateDriverProfile } = useApp();
   const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [name, setName] = useState('');
@@ -50,16 +51,33 @@ export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ on
         totalDeliveries: 0,
         todayEarnings: 0.0,
         tier: 'Gold Tier',
-        isLicenseVerified: true
+        isLicenseVerified: false
       });
 
-      onClose();
+      setSubmitted(true);
     } catch (err: any) {
       setError(err.message || 'Driver onboarding failed.');
     } finally {
       setLoading(false);
     }
   };
+
+  if (submitted) {
+    return (
+      <div className="absolute inset-0 bg-black/80 backdrop-blur-md z-50 flex flex-col justify-end p-3 animate-fadeIn text-white font-sans">
+        <div role="status" className="apple-glass-dark rounded-[28px] border border-white/20 p-6 space-y-3 text-center animate-slideUp">
+          <h3 className="text-lg font-black">Application received</h3>
+          <p className="text-sm text-white/70">
+            Thanks! Our fleet team checks your licence and Ghana Card, then calls you to finish onboarding. You can sign in to
+            the rider app once your account is approved.
+          </p>
+          <button type="button" onClick={onClose} className="w-full bg-white text-black font-bold py-3 rounded-[14px] text-sm">
+            Done
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="absolute inset-0 bg-black/80 backdrop-blur-md z-50 flex flex-col justify-end p-3 animate-fadeIn text-white font-sans">

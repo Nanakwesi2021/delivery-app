@@ -11,6 +11,13 @@ import { CartCheckoutView } from './components/customer/CartCheckoutView';
 import { OrderTrackingView } from './components/customer/OrderTrackingView';
 import { Order } from './types';
 import { useIsCompactDevice } from './hooks/useMediaQuery';
+import { IS_DEMO } from './config/mode';
+import { toServerRole } from './services/api';
+import { readPaymentReturn } from './services/payments';
+import { PhoneSignInSheet } from './components/auth/PhoneSignInSheet';
+import { StaffLogin } from './components/auth/StaffLogin';
+import { NoticeToast } from './components/common/NoticeToast';
+import { PaymentReturnScreen } from './components/customer/PaymentReturnScreen';
 
 // The kitchen, driver and admin apps are separate products; split them out so
 // customers on mobile data only download the customer app.
@@ -43,11 +50,22 @@ const RoleLoading: React.FC<{ dark?: boolean }> = ({ dark }) => (
 );
 
 const MainAppContent: React.FC = () => {
-  const { role, isOnboarded, setActiveOrder } = useApp();
+  const { role, isOnboarded, setActiveOrder, authStatus, session, signInPrompt, closeSignIn } = useApp();
   const [customerTab, setCustomerTab] = useState<CustomerTab>('home');
   const [activeSubView, setActiveSubView] = useState<'none' | 'cart' | 'tracking'>('none');
-  const [showOnboarding, setShowOnboarding] = useState<boolean>(!isOnboarded);
+  // The scripted welcome flow is part of the investor demo; live customers browse first.
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(IS_DEMO && !isOnboarded);
+  const [paymentReference, setPaymentReference] = useState<string | null>(() => (IS_DEMO ? null : readPaymentReturn()));
   const isCompact = useIsCompactDevice();
+
+  const closePaymentReturn = () => {
+    setPaymentReference(null);
+    window.history.replaceState({}, '', '/');
+  };
+
+  // Kitchen, driver and admin need a staff account with the matching role.
+  const needsStaffLogin =
+    !IS_DEMO && role !== 'customer' && (authStatus !== 'signedIn' || session?.role !== toServerRole(role));
 
   useEffect(() => {
     if (role !== 'customer') return;
@@ -109,10 +127,27 @@ const MainAppContent: React.FC = () => {
             {showOnboarding && (
               <OnboardingAuthModal onClose={() => setShowOnboarding(false)} />
             )}
+
+            {signInPrompt && <PhoneSignInSheet onClose={closeSignIn} />}
+
+            {paymentReference && (
+              <PaymentReturnScreen
+                reference={paymentReference}
+                onTrackOrder={() => {
+                  closePaymentReturn();
+                  setActiveSubView('tracking');
+                }}
+                onClose={closePaymentReturn}
+              />
+            )}
           </div>
         )}
 
-        {role !== 'customer' && (
+        {role !== 'customer' && needsStaffLogin && (
+          authStatus === 'checking' ? <RoleLoading dark={role === 'driver'} /> : <StaffLogin role={role} />
+        )}
+
+        {role !== 'customer' && !needsStaffLogin && (
           <Suspense fallback={<RoleLoading dark={role === 'driver'} />}>
             {/* ROLE 2: PURE KITCHEN TABLET APP */}
             {role === 'vendor' && <VendorKitchenApp />}
@@ -124,11 +159,12 @@ const MainAppContent: React.FC = () => {
             {role === 'admin' && <AdminDashboard />}
           </Suspense>
         )}
+        {!IS_DEMO && <NoticeToast />}
       </DeviceFrame>
 
-      {/* Demo multi-app switcher: desktop showcase only. On phones it covered the
-          bottom tab bar and isn't something real customers should see. */}
-      {!isCompact && <AppPortalLauncher />}
+      {/* Demo multi-app switcher: investor demo on desktop only. Real customers never
+          see it, and on phones it covered the bottom tab bar. */}
+      {IS_DEMO && !isCompact && <AppPortalLauncher />}
     </>
   );
 };

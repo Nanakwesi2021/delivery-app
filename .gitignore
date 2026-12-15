@@ -74,3 +74,6 @@ android/app/build/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Backend runtime data (customer accounts, orders) never goes in git
+server/data/

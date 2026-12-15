@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { startOnlinePayment } from '../../services/payments';
 import {
   ArrowLeft,
   Plus,
@@ -35,14 +36,23 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
     applyPromoCode,
     removePromoCode,
     placeOrder,
-    user
+    user,
+    isDemo,
+    authStatus,
+    requestSignIn,
+    storeConfig,
+    showNotice
   } = useApp();
 
-  const [paymentMethod, setPaymentMethod] = useState<'momo' | 'card' | 'cash'>('momo');
+  const onlinePayments = isDemo || storeConfig?.onlinePayments !== false;
+  const kitchenClosed = !isDemo && storeConfig?.kitchenOpen === false;
+  const [paymentMethod, setPaymentMethod] = useState<'momo' | 'card' | 'cash'>(onlinePayments ? 'momo' : 'cash');
   const [promoInput, setPromoInput] = useState<string>('');
   const [promoMessage, setPromoMessage] = useState<{ text: string; success: boolean } | null>(null);
-  const [deliveryStreet, setDeliveryStreet] = useState<string>(user.defaultAddress || 'House 14, Oxford Street, Osu, Accra');
-  const [landmark, setLandmark] = useState<string>('Opposite Danquah Circle, blue gate');
+  const [deliveryStreet, setDeliveryStreet] = useState<string>(
+    user.defaultAddress || (isDemo ? 'House 14, Oxford Street, Osu, Accra' : '')
+  );
+  const [landmark, setLandmark] = useState<string>(isDemo ? 'Opposite Danquah Circle, blue gate' : '');
   const [specialInstructions, setSpecialInstructions] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [momoUssdPrompt, setMomoUssdPrompt] = useState<boolean>(false);
@@ -66,12 +76,46 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
       return;
     }
 
+    if (!isDemo) {
+      if (authStatus !== 'signedIn') {
+        requestSignIn();
+        return;
+      }
+      if (kitchenClosed) {
+        showNotice('The kitchen is closed right now, so orders are paused.', 'info');
+        return;
+      }
+      submitLiveOrder();
+      return;
+    }
+
     if (paymentMethod === 'momo') {
       setMomoUssdPrompt(true);
       return;
     }
 
     finalizeOrder();
+  };
+
+  /** Live: create the order on the server, then hand online payments to Paystack. */
+  const submitLiveOrder = async () => {
+    setIsSubmitting(true);
+    let orderId: string | null = null;
+    try {
+      const order = await placeOrder({ paymentMethod, deliveryStreet, landmark, specialInstructions });
+      orderId = order.id;
+      if (paymentMethod === 'cash') {
+        setIsSubmitting(false);
+        onOrderCompleted();
+        return;
+      }
+      await startOnlinePayment(order.id); // leaves the page on success
+    } catch (err) {
+      setIsSubmitting(false);
+      showNotice(err instanceof Error ? err.message : 'Could not place your order.');
+      // The order exists but payment didn't start: show it so they can retry.
+      if (orderId) onOrderCompleted();
+    }
   };
 
   const finalizeOrder = () => {
@@ -318,10 +362,10 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             {[
               {
                 id: 'momo',
-                title: 'MTN Mobile Money',
-                subtitle: user.phone || '024 123 4567',
+                title: isDemo ? 'MTN Mobile Money' : 'Mobile Money',
+                subtitle: isDemo ? user.phone || '024 123 4567' : 'MTN, Telecel or AirtelTigo via Paystack',
                 icon: <Smartphone className="w-4 h-4 text-[#34C759]" />,
-                badge: 'Fast USSD'
+                badge: isDemo ? 'Fast USSD' : undefined
               },
               {
                 id: 'card',
@@ -337,7 +381,9 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                 icon: <Banknote className="w-4 h-4 text-black" />,
                 badge: undefined
               }
-            ].map((method) => {
+            ]
+              .filter((method) => onlinePayments || method.id === 'cash')
+              .map((method) => {
               const isSelected = paymentMethod === method.id;
               return (
                 <button
@@ -418,7 +464,15 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
       </div>
 
       {/* Sticky Bottom Glass Checkout Bar */}
-      <div className="px-4 pt-3 pb-safe-3 apple-glass border-t border-black/[0.05] shrink-0 z-20">
+      <div className="px-4 pt-3 pb-safe-3 apple-glass border-t border-black/[0.05] shrink-0 z-20 space-y-2">
+        {kitchenClosed && (
+          <p role="status" className="text-xs font-semibold text-center text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            The kitchen is closed right now. You can keep your bag and order when it reopens.
+          </p>
+        )}
+        {!isDemo && storeConfig?.paymentsTestMode && paymentMethod !== 'cash' && (
+          <p className="text-[11px] text-center text-[#6E6E73]">Payments are in test mode: no real money is taken.</p>
+        )}
         <button
           type="button"
           onClick={handleCheckout}
@@ -428,7 +482,15 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
         >
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#34C759] animate-pulse" />
-            <span>{isSubmitting ? 'Placing Order...' : 'Place Order'}</span>
+            <span>
+              {isSubmitting
+                ? 'Placing Order...'
+                : !isDemo && authStatus !== 'signedIn'
+                  ? 'Sign in to order'
+                  : !isDemo && paymentMethod !== 'cash'
+                    ? 'Continue to payment'
+                    : 'Place Order'}
+            </span>
           </div>
           <div className="flex items-center gap-1 font-mono">
             <span>GHS {grandTotal.toFixed(2)}</span>

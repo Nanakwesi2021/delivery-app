@@ -6,8 +6,12 @@ import { DriverController } from '../controllers/DriverController';
 import { PaymentController } from '../controllers/PaymentController';
 import { PrivacyController } from '../controllers/PrivacyController';
 import { requireAuth, requireRole } from '../middleware/auth';
-import { validate, customerSignupSchema, driverSignupSchema, loginSchema, otpSchema, sendOtpSchema, createOrderSchema, updateOrderStatusSchema, menuItemSchema, driverLocationSchema, offerActionSchema, initPaymentSchema, chargeMomoSchema } from '../middleware/validate';
-import { db } from '../database/db';
+import { validate, customerSignupSchema, driverSignupSchema, loginSchema, otpSchema, sendOtpSchema, createOrderSchema, updateOrderStatusSchema, menuItemSchema, driverLocationSchema, offerActionSchema, initPaymentSchema, chargeMomoSchema, phoneSignupSchema, profileUpdateSchema, kitchenStatusSchema, driverOnlineSchema, prepChecklistSchema } from '../middleware/validate';
+import { db, setSetting } from '../database/db';
+import { OrderService } from '../services/OrderService';
+import { PaystackService } from '../services/PaystackService';
+import { getDeliveryFee, PROMO_CODES } from '../services/PricingService';
+import { io } from '../realtime';
 
 export const apiRouter = Router();
 
@@ -16,13 +20,33 @@ apiRouter.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'FreshBite Logistics API', timestamp: new Date().toISOString() });
 });
 
+// Public storefront config: what the customer app needs before sign-in.
+apiRouter.get('/config', (req, res) => {
+  res.json({
+    kitchenOpen: OrderService.isKitchenOpen(),
+    deliveryFeeGhs: getDeliveryFee(),
+    onlinePayments: PaystackService.isConfigured(),
+    paymentsTestMode: PaystackService.isMockMode() || (process.env.PAYSTACK_SECRET_KEY || '').startsWith('sk_test_'),
+    promoCodes: Object.keys(PROMO_CODES)
+  });
+});
+
+// Kitchen open/closed switch
+apiRouter.post('/kitchen/status', requireAuth, requireRole('kitchen', 'admin'), validate(kitchenStatusSchema), (req, res) => {
+  setSetting('kitchen_open', req.body.isOpen);
+  if (io) io.emit('KITCHEN_STATUS', { isOpen: req.body.isOpen });
+  res.json({ isOpen: req.body.isOpen });
+});
+
 // Authentication & Sign Up (public)
 apiRouter.post('/auth/signup/customer', validate(customerSignupSchema), AuthController.signupCustomer);
 apiRouter.post('/auth/signup/driver', validate(driverSignupSchema), AuthController.signupDriver);
 apiRouter.post('/auth/login', validate(loginSchema), AuthController.login);
 apiRouter.post('/auth/send-otp', validate(sendOtpSchema), AuthController.sendOtp);
 apiRouter.post('/auth/verify-otp', validate(otpSchema), AuthController.verifyOtp);
+apiRouter.post('/auth/signup/phone', validate(phoneSignupSchema), AuthController.signupWithPhone);
 apiRouter.get('/auth/me', requireAuth, AuthController.getMe);
+apiRouter.patch('/auth/me', requireAuth, validate(profileUpdateSchema), AuthController.updateMe);
 
 // Menu Catalog (GET is public, mutations require kitchen/admin)
 apiRouter.get('/menu', MenuController.getAll);
@@ -35,8 +59,10 @@ apiRouter.post('/menu/:id/toggle', requireAuth, requireRole('kitchen', 'admin'),
 apiRouter.get('/orders', requireAuth, OrderController.getAll);
 apiRouter.get('/orders/:id', requireAuth, OrderController.getById);
 apiRouter.post('/orders', requireAuth, requireRole('customer'), validate(createOrderSchema), OrderController.create);
+apiRouter.post('/orders/quote', requireAuth, OrderController.quote);
+apiRouter.post('/orders/:id/cancel', requireAuth, requireRole('customer'), OrderController.cancelByCustomer);
 apiRouter.patch('/orders/:id/status', requireAuth, requireRole('kitchen', 'driver', 'admin'), validate(updateOrderStatusSchema), OrderController.updateStatus);
-apiRouter.post('/orders/:id/prep-checklist', requireAuth, requireRole('kitchen', 'admin'), OrderController.togglePrepChecklist);
+apiRouter.post('/orders/:id/prep-checklist', requireAuth, requireRole('kitchen', 'admin'), validate(prepChecklistSchema), OrderController.togglePrepChecklist);
 
 // Payments (Paystack)
 apiRouter.post('/payments/initialize', requireAuth, requireRole('customer'), validate(initPaymentSchema), PaymentController.initializePayment);
@@ -49,7 +75,8 @@ apiRouter.get('/drivers/:driverId/offers', requireAuth, requireRole('driver', 'a
 apiRouter.post('/drivers/offers/accept', requireAuth, requireRole('driver'), validate(offerActionSchema), DriverController.acceptOffer);
 apiRouter.post('/drivers/offers/decline', requireAuth, requireRole('driver'), validate(offerActionSchema), DriverController.declineOffer);
 apiRouter.post('/drivers/location', requireAuth, requireRole('driver'), validate(driverLocationSchema), DriverController.updateLocation);
-apiRouter.post('/drivers/online', requireAuth, requireRole('driver'), DriverController.toggleOnline);
+apiRouter.post('/drivers/online', requireAuth, requireRole('driver'), validate(driverOnlineSchema), DriverController.toggleOnline);
+apiRouter.get('/drivers/me/status', requireAuth, requireRole('driver'), DriverController.getStatus);
 
 // Privacy & Data Rights (Ghana Act 843)
 apiRouter.get('/privacy/my-data', requireAuth, PrivacyController.getMyData);

@@ -44,7 +44,8 @@ import { AuthModal } from '../auth/AuthModal';
 import { DriverOnboardingModal } from '../auth/DriverOnboardingModal';
 
 export const ProfileScreen: React.FC = () => {
-  const { customerProfile, updateCustomerProfile, setRole } = useApp();
+  const { customerProfile, updateCustomerProfile, setRole, isDemo, authStatus, requestSignIn, signOut } = useApp();
+  const signedIn = isDemo || authStatus === 'signedIn';
   
   // Navigation view: 'main' account dashboard vs 'settings' sub-screen vs 'groups' vs 'legal'
   const [currentView, setCurrentView] = useState<'main' | 'settings' | 'manage_account' | 'groups'>('main');
@@ -131,7 +132,17 @@ export const ProfileScreen: React.FC = () => {
           {/* Header Profile Title & Rating */}
           <div className="flex items-center justify-between pt-1 pb-1">
             <div>
-              <h1 className="text-3xl font-black text-[#0B0B0C] tracking-tight">{name}</h1>
+              <h1 className="text-3xl font-black text-[#0B0B0C] tracking-tight">{signedIn ? name || customerProfile.name : 'Your account'}</h1>
+              {!signedIn && (
+                <button
+                  type="button"
+                  onClick={requestSignIn}
+                  className="mt-2 px-4 min-h-[40px] rounded-full bg-black text-white text-xs font-bold"
+                >
+                  Sign in with your phone
+                </button>
+              )}
+              {isDemo && (
               <div className="flex items-center gap-1.5 mt-1">
                 <span className="text-xs font-black bg-black text-white px-2 py-0.5 rounded-full flex items-center gap-1">
                   <span>★</span>
@@ -139,6 +150,10 @@ export const ProfileScreen: React.FC = () => {
                 </span>
                 <span className="text-[11px] font-bold text-[#8E8E93]">Accra Member</span>
               </div>
+              )}
+              {!isDemo && signedIn && (
+                <p className="text-xs font-semibold text-[#8E8E93] mt-1">{customerProfile.phone}</p>
+              )}
             </div>
 
             {/* Profile Avatar Placeholder (matches Uber circular silhouette) */}
@@ -382,7 +397,31 @@ export const ProfileScreen: React.FC = () => {
             </button>
           </div>
 
-          {/* Account Authentication Switcher */}
+          {/* Account: sign in / out (live) */}
+          {!isDemo && (
+            <div className="pt-3">
+              {signedIn ? (
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="w-full py-3 rounded-[14px] bg-black/[0.04] hover:bg-black/[0.08] text-black text-xs font-black apple-press"
+                >
+                  Sign out
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={requestSignIn}
+                  className="w-full py-3 rounded-[14px] bg-black text-white text-xs font-black apple-press"
+                >
+                  Sign in
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Account Authentication Switcher (demo) */}
+          {isDemo && (
           <div className="pt-3 flex gap-2">
             <button
               onClick={() => {
@@ -404,6 +443,7 @@ export const ProfileScreen: React.FC = () => {
               <span>Create Account</span>
             </button>
           </div>
+          )}
 
           {/* Footer Version (Matches Uber Screenshot) */}
           <div className="text-center pt-2 pb-6">
@@ -654,6 +694,11 @@ export const ProfileScreen: React.FC = () => {
 
             <button
               onClick={() => {
+                if (!isDemo) {
+                  signOut();
+                  setCurrentView('main');
+                  return;
+                }
                 setAuthMode('signin');
                 setShowAuthModal(true);
               }}

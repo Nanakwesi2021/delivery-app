@@ -4,7 +4,7 @@ import { Product } from '../../types';
 import { CATEGORIES } from '../../data/mockData';
 import { ItemDetailModal } from './ItemDetailModal';
 import { LocationSelectorModal } from './LocationSelectorModal';
-import { Search, ChevronDown, Plus, ShoppingBag, ArrowRight, X } from 'lucide-react';
+import { Search, ChevronDown, Plus, ShoppingBag, ArrowRight, X, Loader2, Moon } from 'lucide-react';
 import { sizedImage, onFoodImageError } from '../../utils/image';
 
 interface HomeScreenProps {
@@ -18,8 +18,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracki
     user,
     cartCount,
     cartSubtotal,
-    activeOrder
+    activeOrder,
+    isDemo,
+    menuStatus,
+    reloadMenu,
+    storeConfig
   } = useApp();
+
+  // Demo uses the fixed design categories; live builds them from whatever the kitchen sells.
+  const categories: string[] = isDemo
+    ? [...CATEGORIES]
+    : ['All', ...Array.from(new Set(products.filter((p) => p.isAvailable).map((p) => p.category)))];
+  const kitchenClosed = !isDemo && storeConfig?.kitchenOpen === false;
 
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -36,7 +46,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracki
 
   // Helper to format short clean address for top bar
   const getShortAddress = (addr: string) => {
-    if (!addr) return 'Oxford St, Osu';
+    if (!addr) return isDemo ? 'Oxford St, Osu' : 'Set delivery address';
     const parts = addr
       .split(',')
       .map((s) => s.trim())
@@ -73,7 +83,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracki
 
           {/* Right Actions: Live Order & Cart */}
           <div className="flex items-center gap-2 shrink-0">
-            {activeOrder && activeOrder.status !== 'delivered' && (
+            {activeOrder && !['delivered', 'declined'].includes(activeOrder.status) && (
               <button
                 type="button"
                 onClick={onOpenTracking}
@@ -132,7 +142,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracki
         aria-label="Menu categories"
         className="px-4 py-2 bg-transparent shrink-0 overflow-x-auto no-scrollbar flex items-center gap-2 z-10 snap-x scroll-px-4"
       >
-        {CATEGORIES.map((cat) => (
+        {categories.map((cat) => (
           <button
             key={cat}
             type="button"
@@ -151,6 +161,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracki
 
       {/* Scrollable Food Menu Items List */}
       <div className="flex-1 scroll-area px-4 pb-4 space-y-3 no-scrollbar">
+        {kitchenClosed && (
+          <div role="status" className="flex items-start gap-3 rounded-[18px] bg-[#1C1C1E] text-white p-4">
+            <Moon className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
+            <div>
+              <p className="text-sm font-bold">The kitchen is closed right now</p>
+              <p className="text-xs text-white/70 mt-0.5">Have a look at the menu. Ordering opens again when the kitchen does.</p>
+            </div>
+          </div>
+        )}
         {/* Apple Editorial Feature Hero Banner */}
         <div className="relative rounded-[24px] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.12)] border border-black/[0.06] bg-black group select-none">
           {/* High-Resolution Background Photography */}
@@ -256,7 +275,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracki
           ))}
         </ul>
 
-          {filteredProducts.length === 0 && (
+          {menuStatus === 'loading' && products.length === 0 && (
+            <div role="status" className="py-12 flex flex-col items-center gap-3 text-[#6E6E73]">
+              <Loader2 className="w-6 h-6 animate-spin" aria-hidden />
+              <p className="text-sm font-semibold">Loading the menu…</p>
+            </div>
+          )}
+
+          {menuStatus === 'error' && products.length === 0 && (
+            <div role="alert" className="py-12 text-center text-[#6E6E73] space-y-3">
+              <p className="text-sm font-semibold">We couldn’t load the menu. Check your connection.</p>
+              <button
+                type="button"
+                onClick={reloadMenu}
+                className="px-4 min-h-[40px] rounded-full bg-black text-white text-xs font-bold apple-press"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {menuStatus === 'ready' && filteredProducts.length === 0 && (
             <div className="py-12 text-center text-[#6E6E73] space-y-3">
               <p className="text-sm font-semibold">
                 {searchQuery ? `No dishes match “${searchQuery}”.` : 'No dishes in this category right now.'}

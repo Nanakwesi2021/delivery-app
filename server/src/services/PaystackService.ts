@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 
-const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY || '';
+const secretKey = () => process.env.PAYSTACK_SECRET_KEY || '';
 const PAYSTACK_BASE_URL = 'https://api.paystack.co';
 
 export interface PaystackInitResponse {
@@ -38,10 +38,22 @@ export interface PaystackChargeResponse {
   };
 }
 
+// Local development only: lets the full checkout flow run without Paystack keys.
+// Refused unless NODE_ENV is explicitly 'development', so it can never be on in production.
+const mockPayments = new Map<string, { amount: number; metadata: Record<string, any> }>();
+
 export class PaystackService {
+  static isMockMode(): boolean {
+    return process.env.PAYSTACK_MOCK === 'true' && process.env.NODE_ENV === 'development';
+  }
+
+  static isConfigured(): boolean {
+    return this.isMockMode() || Boolean(secretKey());
+  }
+
   private static headers() {
     return {
-      Authorization: `Bearer ${PAYSTACK_SECRET_KEY}`,
+      Authorization: `Bearer ${secretKey()}`,
       'Content-Type': 'application/json'
     };
   }
@@ -58,6 +70,19 @@ export class PaystackService {
     metadata?: Record<string, any>;
     channels?: string[];
   }): Promise<PaystackInitResponse> {
+    if (this.isMockMode()) {
+      mockPayments.set(params.reference, { amount: Math.round(params.amount * 100), metadata: params.metadata || {} });
+      const callback = new URL(params.callbackUrl || process.env.PAYSTACK_CALLBACK_URL || 'http://localhost:5180/payment/callback');
+      callback.searchParams.set('reference', params.reference);
+      callback.searchParams.set('mock', '1');
+      return {
+        status: true,
+        message: 'Mock authorization URL created',
+        data: { authorization_url: callback.toString(), access_code: 'mock', reference: params.reference }
+      };
+    }
+    if (!secretKey()) throw new Error('Paystack is not configured.');
+
     const res = await fetch(`${PAYSTACK_BASE_URL}/transaction/initialize`, {
       method: 'POST',
       headers: this.headers(),
@@ -111,6 +136,25 @@ export class PaystackService {
   }
 
   static async verifyTransaction(reference: string): Promise<PaystackVerifyResponse> {
+    if (this.isMockMode()) {
+      const mock = mockPayments.get(reference);
+      return {
+        status: true,
+        message: 'Mock verification',
+        data: {
+          status: mock ? 'success' : 'failed',
+          reference,
+          amount: mock?.amount || 0,
+          currency: 'GHS',
+          channel: 'mock',
+          paid_at: new Date().toISOString(),
+          customer: { email: '' },
+          metadata: mock?.metadata || {}
+        }
+      };
+    }
+    if (!secretKey()) throw new Error('Paystack is not configured.');
+
     const res = await fetch(`${PAYSTACK_BASE_URL}/transaction/verify/${encodeURIComponent(reference)}`, {
       method: 'GET',
       headers: this.headers()
@@ -123,11 +167,11 @@ export class PaystackService {
     return res.json();
   }
 
-  static verifyWebhookSignature(body: string, signature: string): boolean {
-    const hash = crypto
-      .createHmac('sha512', PAYSTACK_SECRET_KEY)
-      .update(body)
-      .digest('hex');
-    return hash === signature;
+  static verifyWebhookSignature(body: string | Buffer, signature: string | undefined): boolean {
+    const key = secretKey();
+    if (!key || !signature) return false;
+    const expected = Buffer.from(crypto.createHmac('sha512', key).update(body).digest('hex'));
+    const given = Buffer.from(String(signature));
+    return expected.length === given.length && crypto.timingSafeEqual(expected, given);
   }
 }

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { db } from '../database/db';
-import { io } from '../index';
+import { io } from '../realtime';
 
 export class MenuService {
   // 1. Get all menu products
@@ -22,14 +22,30 @@ export class MenuService {
     }));
   }
 
+  /** Give every size/add-on a stable id so orders can reference them. */
+  static normaliseOptions(productData: any) {
+    const sizes = (productData.sizes || []).map((sz: any, i: number) => ({
+      id: sz.id || `s${i + 1}`,
+      name: String(sz.name || 'Regular'),
+      priceModifier: Number(sz.priceModifier ?? sz.priceDelta ?? 0)
+    }));
+    const addons = (productData.addons || []).map((a: any, i: number) => ({
+      id: a.id || `a${i + 1}`,
+      name: String(a.name || ''),
+      price: Number(a.price || 0)
+    }));
+    return { ...productData, sizes, addons };
+  }
+
   // 2. Add product (Menu CRUD)
-  static addProduct(productData: any) {
+  static addProduct(input: any) {
+    const productData = this.normaliseOptions(input);
     const id = `p_${crypto.randomUUID()}`;
     db.prepare(`
       INSERT INTO menu_items (
         id, name, category, description, base_price, image_url,
         calories, is_available, sizes_json, addons_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       productData.name,
@@ -38,6 +54,7 @@ export class MenuService {
       productData.basePrice,
       productData.imageUrl,
       productData.calories || 650,
+      productData.isAvailable === false ? 0 : 1,
       JSON.stringify(productData.sizes || []),
       JSON.stringify(productData.addons || [])
     );
@@ -48,10 +65,11 @@ export class MenuService {
   }
 
   // 3. Edit product
-  static editProduct(id: string, updates: any) {
+  static editProduct(id: string, input: any) {
+    const updates = this.normaliseOptions(input);
     db.prepare(`
       UPDATE menu_items
-      SET name = ?, category = ?, description = ?, base_price = ?, image_url = ?, is_available = ?
+      SET name = ?, category = ?, description = ?, base_price = ?, image_url = ?, is_available = ?, sizes_json = ?, addons_json = ?
       WHERE id = ?
     `).run(
       updates.name,
@@ -60,6 +78,8 @@ export class MenuService {
       updates.basePrice,
       updates.imageUrl,
       updates.isAvailable ? 1 : 0,
+      updates.sizes ? JSON.stringify(updates.sizes) : null,
+      updates.addons ? JSON.stringify(updates.addons) : null,
       id
     );
 

@@ -165,7 +165,9 @@ export const VendorKitchenApp: React.FC = () => {
                     <p className="text-xs text-[#6E6E73]">{order.customerName} • {order.deliveryAddress.street}</p>
                   </div>
                   <span className="bg-[#34C759]/15 text-black px-3 py-1 rounded-full text-xs font-bold border border-[#34C759]/30">
-                    Paid via {order.paymentMethod.toUpperCase()}
+                    {order.paymentMethod === 'cash'
+                      ? `Cash on delivery · GHS ${order.total.toFixed(2)}`
+                      : `Paid · ${order.paymentMethod === 'momo' ? 'MoMo' : 'Card'}`}
                   </span>
                 </div>
 

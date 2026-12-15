@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { OtpService } from '../services/OtpService';
 
 describe('OtpService', () => {
@@ -48,6 +48,33 @@ describe('OtpService', () => {
       // Since we can't get the code directly, test the "no record" path after deletion
       const result = OtpService.verifyOtp(phone, '999999');
       expect(result.valid).toBe(false);
+    });
+  });
+
+  describe('abuse limits', () => {
+    beforeEach(() => OtpService._reset());
+
+    it('verifies the code that was sent, once', async () => {
+      const spy = vi.spyOn(OtpService, 'generateCode').mockReturnValue('482913');
+      await OtpService.sendOtp('+233504444444');
+      spy.mockRestore();
+      expect(OtpService.verifyOtp('+233504444444', '482913').valid).toBe(true);
+      expect(OtpService.verifyOtp('+233504444444', '482913').valid).toBe(false);
+    });
+
+    it('locks the code after 5 wrong attempts', async () => {
+      const spy = vi.spyOn(OtpService, 'generateCode').mockReturnValue('111111');
+      await OtpService.sendOtp('+233505555555');
+      spy.mockRestore();
+      for (let i = 0; i < 5; i++) OtpService.verifyOtp('+233505555555', '000000');
+      expect(OtpService.verifyOtp('+233505555555', '111111').valid).toBe(false);
+    });
+
+    it('enforces a resend cooldown', async () => {
+      expect((await OtpService.sendOtp('+233506666666')).success).toBe(true);
+      const second = await OtpService.sendOtp('+233506666666');
+      expect(second.success).toBe(false);
+      expect(second.retryAfter).toBeGreaterThan(0);
     });
   });
 });

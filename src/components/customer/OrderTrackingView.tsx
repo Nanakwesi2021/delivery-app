@@ -13,14 +13,40 @@ import {
   Navigation
 } from 'lucide-react';
 import { InAppCallModal } from '../common/InAppCallModal';
+import { startOnlinePayment } from '../../services/payments';
+import { Order } from '../../types';
+
+/** Honest, status-based arrival estimate (no live routing yet). */
+function arrivalEstimate(order: Order): string {
+  const elapsedMin = Math.floor(order.prepSecondsElapsed / 60);
+  switch (order.status) {
+    case 'pending':
+      return 'Waiting for kitchen';
+    case 'accepted':
+    case 'preparing': {
+      const low = Math.max(3, 15 - elapsedMin) + 12;
+      return `${low}–${low + 10} mins`;
+    }
+    case 'ready':
+      return '15–25 mins';
+    case 'picked_up':
+    case 'en_route':
+      return '10–20 mins';
+    case 'delivered':
+      return 'Delivered';
+    default:
+      return '—';
+  }
+}
 
 interface OrderTrackingViewProps {
   onBack: () => void;
 }
 
 export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) => {
-  const { activeOrder, user } = useApp();
+  const { activeOrder, user, isDemo, cancelOrder, showNotice } = useApp();
   const [showInAppCall, setShowInAppCall] = useState<boolean>(false);
+  const [busy, setBusy] = useState<'pay' | 'cancel' | null>(null);
 
   if (!activeOrder) {
     return (
@@ -76,7 +102,9 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
     {
       id: 'picked_up',
       title: 'Rider on the Way',
-      desc: 'Kwame Mensah heading to your address in Osu',
+      desc: activeOrder.driver
+        ? `${activeOrder.driver.name} is heading to you`
+        : 'A rider will be assigned when your food is ready',
       isDone: ['picked_up', 'en_route', 'delivered'].includes(activeOrder.status)
     },
     {
@@ -95,7 +123,41 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
     picked_up: 'Picked up by your rider',
     en_route: 'Rider on the way',
     delivered: 'Delivered',
-    declined: 'Declined by the kitchen'
+    declined: isDemo ? 'Declined by the kitchen' : 'Order cancelled'
+  };
+
+  const awaitingPayment =
+    !isDemo && activeOrder.paymentMethod !== 'cash' && activeOrder.paymentStatus !== 'paid' && activeOrder.status === 'pending';
+  const canCancel = !isDemo && activeOrder.status === 'pending';
+  const eta = arrivalEstimate(activeOrder);
+  const riderFirstName = activeOrder.driver?.name.split(' ')[0] || 'Rider';
+  // Rough rider position on the illustration: at the kitchen until pickup, then on the way.
+  const riderPin = ['picked_up', 'en_route'].includes(activeOrder.status)
+    ? { left: '51.4%', top: '41.7%' }
+    : activeOrder.status === 'delivered'
+      ? { left: '88.9%', top: '25%' }
+      : { left: '16.7%', top: '60%' };
+
+  const payNow = async () => {
+    setBusy('pay');
+    try {
+      await startOnlinePayment(activeOrder.id);
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Could not open checkout.');
+      setBusy(null);
+    }
+  };
+
+  const cancel = async () => {
+    if (!window.confirm('Cancel this order?')) return;
+    setBusy('cancel');
+    try {
+      await cancelOrder(activeOrder.id);
+    } catch {
+      // notice already shown
+    } finally {
+      setBusy(null);
+    }
   };
   const currentStepIndex = steps.reduce((acc, st, i) => (st.isDone ? i : acc), -1);
 
@@ -160,17 +222,19 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
         </div>
 
         {/* Pin 2: Moving Driver (Motorbike) */}
-        <div className="absolute z-10 -translate-x-1/2 -translate-y-full" style={{ left: '51.4%', top: '41.7%' }}>
+        {(isDemo || activeOrder.driver) && (
+        <div className="absolute z-10 -translate-x-1/2 -translate-y-full" style={isDemo ? { left: '51.4%', top: '41.7%' } : riderPin}>
           <div className="flex flex-col items-center animate-bounce">
           <div className="bg-[#34C759] text-black px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-sm mb-1 flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse" />
-            <span>Kwame</span>
+            <span>{isDemo ? 'Kwame' : riderFirstName}</span>
           </div>
           <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center shadow-lg border-2 border-[#34C759]">
             <Bike className="w-4 h-4 text-[#34C759]" />
           </div>
           </div>
         </div>
+        )}
 
         {/* Pin 3: Customer Dropoff */}
         <div className="absolute z-10 flex flex-col items-center -translate-x-1/2 -translate-y-full" style={{ left: '88.9%', top: '25%' }}>
@@ -187,14 +251,34 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
           <Clock className="w-3.5 h-3.5 text-black" />
           <div>
             <span className="text-[11px] text-[#6E6E73] block leading-none font-medium">Estimated Arrival</span>
-            <span className="text-sm font-black text-black leading-tight">18–22 mins</span>
+            <span className="text-sm font-black text-black leading-tight">{isDemo ? '18–22 mins' : eta}</span>
           </div>
         </div>
       </div>
 
       {/* Scrollable Progress & Driver Card */}
       <div className="flex-1 scroll-area p-4 pb-safe-4 space-y-3.5 no-scrollbar">
-        <p className="sr-only">Estimated arrival 18 to 22 minutes.</p>
+        <p className="sr-only">Estimated arrival: {isDemo ? '18 to 22 minutes' : eta}.</p>
+
+        {awaitingPayment && (
+          <div role="status" className="rounded-[20px] bg-amber-50 border border-amber-200 p-4 space-y-3">
+            <div>
+              <p className="text-sm font-extrabold text-amber-900">Waiting for payment</p>
+              <p className="text-xs text-amber-800 mt-0.5">
+                The kitchen starts cooking as soon as your {activeOrder.paymentMethod === 'momo' ? 'Mobile Money' : 'card'} payment
+                of GHS {activeOrder.total.toFixed(2)} goes through.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={payNow}
+              disabled={busy !== null}
+              className="w-full bg-black text-white font-bold py-3 rounded-[12px] text-sm disabled:opacity-50"
+            >
+              {busy === 'pay' ? 'Opening checkout…' : 'Pay now'}
+            </button>
+          </div>
+        )}
         {/* Driver Card */}
         {activeOrder.driver && (
           <div className="apple-glass-card rounded-[22px] p-3.5 flex items-center justify-between shadow-xs">
@@ -221,14 +305,24 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowInAppCall(true)}
-                aria-label={`Call ${activeOrder.driver.name}`}
-                className="w-11 h-11 rounded-full bg-black text-white flex items-center justify-center shadow-xs apple-press"
-              >
-                <Phone className="w-4 h-4" aria-hidden />
-              </button>
+              {isDemo ? (
+                <button
+                  type="button"
+                  onClick={() => setShowInAppCall(true)}
+                  aria-label={`Call ${activeOrder.driver.name}`}
+                  className="w-11 h-11 rounded-full bg-black text-white flex items-center justify-center shadow-xs apple-press"
+                >
+                  <Phone className="w-4 h-4" aria-hidden />
+                </button>
+              ) : (
+                <a
+                  href={`tel:${activeOrder.driver.phone}`}
+                  aria-label={`Call ${activeOrder.driver.name}`}
+                  className="w-11 h-11 rounded-full bg-black text-white flex items-center justify-center shadow-xs apple-press"
+                >
+                  <Phone className="w-4 h-4" aria-hidden />
+                </a>
+              )}
             </div>
           </div>
         )}
@@ -285,6 +379,17 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
             ))}
           </ol>
         </div>
+
+        {canCancel && (
+          <button
+            type="button"
+            onClick={cancel}
+            disabled={busy !== null}
+            className="w-full py-3 text-sm font-semibold text-red-600 disabled:opacity-50"
+          >
+            {busy === 'cancel' ? 'Cancelling…' : 'Cancel order'}
+          </button>
+        )}
       </div>
 
       {/* In-App Encrypted Call Modal */}

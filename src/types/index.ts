@@ -1,7 +1,9 @@
 export type Role = 'customer' | 'vendor' | 'driver' | 'admin';
 
 export interface SizeOption {
-  name: 'Regular' | 'Large' | 'Standard' | 'Mega';
+  /** Set for menu items that come from the server. */
+  id?: string;
+  name: string;
   priceDelta: number;
 }
 
@@ -16,7 +18,8 @@ export interface Product {
   name: string;
   description: string;
   price: number;
-  category: 'All' | 'Burgers' | 'Wraps' | 'Sides' | 'Drinks' | 'Smoothies';
+  /** e.g. Burgers, Wraps, Sides. The kitchen can add new ones. */
+  category: string;
   imageUrl: string;
   rating: number;
   orderCount: number;
@@ -95,6 +98,8 @@ export interface Order {
     vehicle: string;
     vehiclePlate: string;
     rating: number;
+    lat?: number;
+    lng?: number;
   };
 }
 
@@ -110,6 +115,8 @@ export interface DriverJobOffer {
   distanceKm: number;
   estimatedMinutes: number;
   expiresInSeconds: number;
+  /** Absolute expiry (live mode). */
+  expiresAt?: number;
 }
 
 // 1. Customer Persona (Ama)
