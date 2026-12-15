@@ -270,7 +270,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     window.history.pushState({}, '', url.toString());
   };
 
-  const [isDeviceFrame, setIsDeviceFrame] = useState<boolean>(true);
+  const [isDeviceFrame, setIsDeviceFrameState] = useState<boolean>(() => {
+    const param = new URLSearchParams(window.location.search).get('frame');
+    if (param === '0' || param === 'false') return false;
+    if (param === '1' || param === 'true') return true;
+    try {
+      return localStorage.getItem('freshbite_device_frame') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+
+  const setIsDeviceFrame = (frame: boolean) => {
+    setIsDeviceFrameState(frame);
+    try {
+      localStorage.setItem('freshbite_device_frame', frame ? 'on' : 'off');
+    } catch {
+      /* storage unavailable (private mode) */
+    }
+  };
 
   // 1. Customer Profile
   const [customerProfile, setCustomerProfileState] = useState<CustomerProfile>(() => {

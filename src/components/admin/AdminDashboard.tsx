@@ -236,9 +236,9 @@ export const AdminDashboard: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex bg-[#F6F6F6] overflow-hidden select-none text-black">
-      {/* 7.1 BLACK SIDEBAR (220px width) */}
-      <div className="w-56 bg-[#000000] text-white flex flex-col justify-between shrink-0 p-4 select-none">
+    <div className="flex-1 flex flex-col md:flex-row bg-[#F6F6F6] overflow-hidden text-black min-h-0">
+      {/* 7.1 BLACK SIDEBAR (220px width) — desktop/tablet only */}
+      <nav aria-label="Admin" className="hidden md:flex w-56 bg-[#000000] text-white flex-col justify-between shrink-0 p-4 select-none">
         <div className="space-y-6">
           {/* Logo */}
           <div className="flex items-center gap-2.5 px-2 pt-1">
@@ -285,44 +285,77 @@ export const AdminDashboard: React.FC = () => {
             <p className="text-[10px] text-[#ABABAB]">Platform Admin</p>
           </div>
         </div>
-      </div>
+      </nav>
+
+      {/* Phone: sidebar becomes a scrollable tab strip */}
+      <nav
+        aria-label="Admin sections"
+        className="md:hidden bg-black text-white shrink-0 flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar"
+      >
+        <div className="w-7 h-7 bg-white text-black rounded-[6px] flex items-center justify-center font-black text-[11px] shrink-0 mr-1" aria-hidden>
+          FB
+        </div>
+        {navItems.map((item) => {
+          const isActive = activeNav === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveNav(item.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`shrink-0 flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold whitespace-nowrap ${
+                isActive ? 'bg-white text-black font-bold' : 'text-[#CFCFCF] bg-white/10'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+              {item.id === 'operations' && activeOrders.length > 0 && (
+                <span className={`w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center ${isActive ? 'bg-black text-white' : 'bg-white text-black'}`}>
+                  {activeOrders.length}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Main Operations Area */}
-      <div className="flex-1 flex flex-col overflow-hidden bg-[#F6F6F6]">
+      <div className="flex-1 flex flex-col overflow-hidden bg-[#F6F6F6] min-h-0">
         {/* Top Bar */}
-        <div className="h-14 bg-white border-b border-[#F0F0F0] px-6 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <h2 className="text-base font-extrabold text-[#000000]">
+        <div className="h-14 bg-white border-b border-[#F0F0F0] px-4 md:px-6 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <h1 className="text-base font-extrabold text-[#000000] truncate">
               {navItems.find((n) => n.id === activeNav)?.label}
-            </h2>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-black text-white rounded-[100px] text-[11px] font-bold">
+            </h1>
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-black text-white rounded-[100px] text-[11px] font-bold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#06C167] animate-pulse" />
               <span>Live Operations</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#ABABAB] absolute left-3 top-1/2 -translate-y-1/2" />
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="relative hidden sm:block">
+              <Search className="w-3.5 h-3.5 text-[#ABABAB] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
               <input
-                type="text"
+                type="search"
+                aria-label="Search orders and drivers"
                 placeholder="Search orders, drivers..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-56 text-xs bg-[#F6F6F6] pl-9 pr-3 py-1.5 rounded-[100px] border border-[#F0F0F0] focus:outline-none"
+                className="w-44 lg:w-56 text-xs bg-[#F6F6F6] pl-9 pr-3 py-1.5 rounded-[100px] border border-[#F0F0F0] focus:outline-none"
               />
             </div>
-            <button className="w-8 h-8 rounded-full bg-[#F6F6F6] flex items-center justify-center text-black">
-              <Bell className="w-4 h-4" />
+            <button type="button" aria-label="Notifications" className="w-10 h-10 rounded-full bg-[#F6F6F6] flex items-center justify-center text-black">
+              <Bell className="w-4 h-4" aria-hidden />
             </button>
           </div>
         </div>
 
         {/* 7.2 LIVE OPERATIONS TAB */}
         {activeNav === 'operations' && (
-          <div className="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar">
+          <div className="flex-1 scroll-area p-4 md:p-6 space-y-6 no-scrollbar">
             {/* KPI Cards (Section 7.2) */}
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
               <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0] shadow-xs">
                 <span className="text-xs text-[#ABABAB] block font-medium">Active Orders</span>
                 <p className="text-2xl font-black text-[#000000] mt-1">{activeOrders.length}</p>
@@ -358,22 +391,22 @@ export const AdminDashboard: React.FC = () => {
 
             {/* Split layout: Live Map (7.3) & Recent Orders Panel (7.4) */}
             {/* Split layout: Live Map (7.3) & Recent Orders Panel (7.4) */}
-            <div className="grid grid-cols-12 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
               {/* 7.3 Live Map */}
-              <div className="col-span-7 bg-white rounded-[16px] border border-[#F0F0F0] p-4 space-y-3 shadow-xs">
-                <div className="flex items-center justify-between">
+              <div className="lg:col-span-7 bg-white min-w-0 overflow-hidden rounded-[16px] border border-[#F0F0F0] p-4 space-y-3 shadow-xs">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-black text-[#000000] uppercase tracking-wider">
+                    <h3 className="text-xs font-black text-[#000000] uppercase tracking-wider whitespace-nowrap">
                       Accra Live Fleet Command
                     </h3>
-                    <span className="flex items-center gap-1 bg-[#34C759]/10 text-[#34C759] text-[9px] font-extrabold px-2 py-0.5 rounded-full border border-[#34C759]/20">
+                    <span className="flex items-center gap-1 whitespace-nowrap bg-[#34C759]/10 text-[#1F8A3B] text-[9px] font-extrabold px-2 py-0.5 rounded-full border border-[#34C759]/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#34C759] animate-pulse" />
                       <span>GPS STREAM LIVE</span>
                     </span>
                   </div>
 
                   {/* Legend */}
-                  <div className="flex items-center gap-3 text-[10px] text-[#545454]">
+                  <div className="flex items-center gap-3 text-[10px] text-[#545454] whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
                       <div className="w-2.5 h-2.5 rounded-full bg-[#34C759]" />
                       <span className="font-semibold text-black">Delivering (3)</span>
@@ -519,7 +552,7 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               {/* 7.4 Recent Orders Panel */}
-              <div className="col-span-5 bg-white rounded-[12px] border border-[#F0F0F0] p-4 flex flex-col shadow-xs">
+              <div className="lg:col-span-5 bg-white min-w-0 rounded-[12px] border border-[#F0F0F0] p-4 flex flex-col shadow-xs">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-extrabold text-[#000000] uppercase tracking-wider">
                     Recent Orders ({orders.length})
@@ -565,7 +598,7 @@ export const AdminDashboard: React.FC = () => {
 
         {/* MENU MANAGER TAB */}
         {activeNav === 'menu' && (
-          <div className="flex-1 overflow-y-auto p-6 space-y-5 no-scrollbar">
+          <div className="flex-1 scroll-area p-4 md:p-6 space-y-5 no-scrollbar">
             {/* Top Header & Actions */}
             <div className="flex items-center justify-between">
               <div>
@@ -600,7 +633,7 @@ export const AdminDashboard: React.FC = () => {
                 ))}
               </div>
 
-              <div className="relative w-64">
+              <div className="relative w-full sm:w-64">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#ABABAB]" />
                 <input
                   type="text"
@@ -646,7 +679,7 @@ export const AdminDashboard: React.FC = () => {
                             {prod.category}
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#545454] truncate max-w-[200px] mt-0.5">
+                        <p className="text-[11px] text-[#545454] truncate max-w-[160px] sm:max-w-[200px] mt-0.5">
                           {prod.description}
                         </p>
                         <span className="text-xs font-extrabold text-[#000000] block mt-1">
@@ -695,7 +728,7 @@ export const AdminDashboard: React.FC = () => {
 
         {/* DRIVERS TAB */}
         {activeNav === 'drivers' && (
-          <div className="flex-1 overflow-y-auto p-6 space-y-4 no-scrollbar">
+          <div className="flex-1 scroll-area p-4 md:p-6 space-y-4 no-scrollbar">
             <h3 className="text-base font-extrabold text-[#000000]">Dedicated Rider Fleet</h3>
             <div className="space-y-3">
               {[
@@ -740,9 +773,9 @@ export const AdminDashboard: React.FC = () => {
 
         {/* ANALYTICS TAB */}
         {activeNav === 'analytics' && (
-          <div className="flex-1 overflow-y-auto p-6 space-y-4 no-scrollbar">
+          <div className="flex-1 scroll-area p-4 md:p-6 space-y-4 no-scrollbar">
             <h3 className="text-base font-extrabold text-[#000000]">Performance & Revenue Metrics</h3>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
               <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0]">
                 <span className="text-xs text-[#ABABAB] font-bold">Top Selling Item</span>
                 <p className="text-sm font-extrabold text-[#000000] mt-1">Crispy Spiced Kelewele</p>
@@ -764,14 +797,14 @@ export const AdminDashboard: React.FC = () => {
 
         {/* CUSTOMERS DIRECTORY TAB */}
         {activeNav === 'customers' && (
-          <div className="flex-1 overflow-y-auto p-6 space-y-4 no-scrollbar">
+          <div className="flex-1 scroll-area p-4 md:p-6 space-y-4 no-scrollbar">
             <div>
               <h3 className="text-base font-extrabold text-[#000000]">Registered Customer Directory</h3>
               <p className="text-xs text-[#545454]">Active customers ordering in Greater Accra</p>
             </div>
 
-            <div className="bg-white rounded-[12px] border border-[#F0F0F0] overflow-hidden shadow-xs">
-              <table className="w-full text-left text-xs">
+            <div className="bg-white rounded-[12px] border border-[#F0F0F0] overflow-x-auto shadow-xs">
+              <table className="w-full min-w-[560px] text-left text-xs">
                 <thead className="bg-[#F6F6F6] text-[#545454] font-bold border-b border-[#F0F0F0]">
                   <tr>
                     <th className="p-3.5">Customer Name</th>
@@ -813,7 +846,7 @@ export const AdminDashboard: React.FC = () => {
 
         {/* SETTINGS / ADMIN PROFILE TAB */}
         {activeNav === 'settings' && (
-          <div className="flex-1 overflow-y-auto p-6 space-y-6 no-scrollbar relative">
+          <div className="flex-1 scroll-area p-4 md:p-6 space-y-6 no-scrollbar relative">
             {/* Header & Save Confirmation Toast */}
             <div className="flex items-center justify-between">
               <div>
@@ -870,7 +903,7 @@ export const AdminDashboard: React.FC = () => {
                 <span className="text-[10px] text-[#8E8E93] font-semibold">Live Algorithm</span>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
                   <label className="block text-[11px] font-bold text-[#545454] mb-1">Base Delivery Fee (GHS)</label>
                   <input
@@ -912,7 +945,7 @@ export const AdminDashboard: React.FC = () => {
                 <label className="block text-[11px] font-bold text-[#545454] mb-1.5">
                   Live Dynamic Surge Multiplier (Accra Weather & Demand)
                 </label>
-                <div className="grid grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {[
                     { label: '1.0x Normal', val: 1.0, desc: 'Clear weather & standard flow' },
                     { label: '1.25x Rain / Rush', val: 1.25, desc: 'Evening peak & rain shower' },
@@ -951,7 +984,7 @@ export const AdminDashboard: React.FC = () => {
                 <span className="text-[10px] text-[#34C759] font-bold">Auto-Dispatch Active</span>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {[
                   {
                     id: 'proximity',
@@ -987,7 +1020,7 @@ export const AdminDashboard: React.FC = () => {
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-4 pt-2 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 text-xs">
                 <div>
                   <label className="block text-[11px] font-bold text-[#545454] mb-1">
                     Rider Job Offer Acceptance Timeout (Seconds)
@@ -1031,7 +1064,7 @@ export const AdminDashboard: React.FC = () => {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 {/* Paystack Card */}
                 <div className="p-3.5 bg-[#F6F6F6] rounded-[12px] border border-[#F0F0F0] space-y-2.5">
                   <div className="flex items-center justify-between">
@@ -1104,7 +1137,7 @@ export const AdminDashboard: React.FC = () => {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div>
                   <label className="block text-[11px] font-bold text-[#545454] mb-1">Registered SMS Sender ID</label>
                   <input
@@ -1193,8 +1226,8 @@ export const AdminDashboard: React.FC = () => {
 
       {/* ADD / EDIT PRODUCT MODAL */}
       {(isAddModalOpen || editingProduct) && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 select-none animate-fadeIn">
-          <div className="bg-white rounded-[20px] max-w-lg w-full p-6 space-y-4 shadow-2xl border border-neutral-200 animate-scaleIn">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-[20px] max-w-lg w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl border border-neutral-200 animate-scaleIn">
             <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-black">
@@ -1230,7 +1263,7 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-[#545454] mb-1">
                     Price (GHS) *
@@ -1355,7 +1388,7 @@ export const AdminDashboard: React.FC = () => {
 
       {/* DELETE CONFIRMATION MODAL */}
       {deleteConfirmId && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 select-none animate-fadeIn">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fadeIn">
           <div className="bg-white rounded-[16px] max-w-sm w-full p-5 space-y-4 shadow-2xl border border-neutral-200 animate-scaleIn">
             <div className="flex items-center gap-3 text-red-600">
               <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center">

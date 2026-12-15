@@ -55,8 +55,16 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
     if (res.success) setPromoInput('');
   };
 
+  const addressMissing = deliveryStreet.trim().length < 5;
+  const [showAddressError, setShowAddressError] = useState<boolean>(false);
+
   const handleCheckout = () => {
-    if (cart.length === 0) return;
+    if (cart.length === 0 || isSubmitting) return;
+    if (addressMissing) {
+      setShowAddressError(true);
+      document.getElementById('checkout-street')?.focus();
+      return;
+    }
 
     if (paymentMethod === 'momo') {
       setMomoUssdPrompt(true);
@@ -83,31 +91,34 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
 
   if (cart.length === 0) {
     return (
-      <div className="flex-1 flex flex-col justify-between p-6 bg-[#FBFBFC] select-none">
+      <div className="flex-1 flex flex-col justify-between p-6 pb-safe-4 bg-[#FBFBFC]">
         <div className="flex items-center justify-between py-2">
           <button
+            type="button"
             onClick={onBack}
-            className="w-9 h-9 rounded-full apple-glass flex items-center justify-center text-black apple-press"
+            aria-label="Back to menu"
+            className="w-10 h-10 rounded-full apple-glass flex items-center justify-center text-black apple-press"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" aria-hidden />
           </button>
-          <h2 className="text-sm font-extrabold text-[#0B0B0C]">Your Order</h2>
-          <div className="w-9" />
+          <h1 className="text-base font-extrabold text-[#0B0B0C]">Your Order</h1>
+          <div className="w-10" />
         </div>
 
         <div className="flex-1 flex flex-col items-center justify-center text-center space-y-3">
           <div className="w-16 h-16 rounded-3xl apple-glass flex items-center justify-center text-black shadow-xs">
-            <span className="text-2xl">🛍️</span>
+            <span className="text-2xl" aria-hidden>🛍️</span>
           </div>
-          <h3 className="text-base font-extrabold text-[#0B0B0C]">Your Bag is Empty</h3>
-          <p className="text-xs text-[#6E6E73] max-w-[220px]">
+          <h2 className="text-lg font-extrabold text-[#0B0B0C]">Your Bag is Empty</h2>
+          <p className="text-[13px] text-[#6E6E73] max-w-[240px]">
             Explore our chef-crafted menu in Osu and add your favorite dishes!
           </p>
         </div>
 
         <button
+          type="button"
           onClick={onBack}
-          className="w-full bg-black text-white font-bold py-3.5 rounded-[16px] text-xs apple-press"
+          className="w-full bg-black text-white font-bold py-3.5 rounded-[16px] text-sm apple-press"
         >
           Explore Menu
         </button>
@@ -116,35 +127,37 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
   }
 
   return (
-    <div className="flex-1 flex flex-col bg-[#FBFBFC] overflow-hidden select-none relative">
+    <div className="flex-1 flex flex-col bg-[#FBFBFC] overflow-hidden relative">
       {/* Apple Glass Frosted Top Header */}
       <div className="px-4 py-3 apple-glass border-b border-black/[0.04] flex items-center justify-between shrink-0 z-20">
         <button
+          type="button"
           onClick={onBack}
-          className="w-9 h-9 rounded-full bg-black/[0.04] flex items-center justify-center text-black apple-press hover:bg-black/[0.08]"
+          aria-label="Back to menu"
+          className="w-10 h-10 rounded-full bg-black/[0.04] flex items-center justify-center text-black apple-press hover:bg-black/[0.08]"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4" aria-hidden />
         </button>
         <div className="text-center">
-          <h2 className="text-sm font-extrabold text-[#0B0B0C] tracking-tight">Checkout</h2>
-          <p className="text-[10px] text-[#6E6E73]">Osu Ghost Kitchen • 25 min</p>
+          <h1 className="text-base font-extrabold text-[#0B0B0C] tracking-tight">Checkout</h1>
+          <p className="text-[11px] text-[#6E6E73]">Osu Ghost Kitchen • 25 min</p>
         </div>
-        <div className="w-9" />
+        <div className="w-10" />
       </div>
 
       {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar">
+      <div className="flex-1 scroll-area p-4 space-y-4 no-scrollbar">
         {/* 1. CART ITEMS LIST */}
         <div className="apple-glass-card rounded-[20px] p-3.5 space-y-3">
-          <h3 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
+          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
             Order Items ({cart.length})
-          </h3>
+          </h2>
 
           <div className="divide-y divide-black/[0.04]">
             {cart.map((item) => (
               <div key={item.cartItemId} className="py-2.5 flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <h4 className="text-xs font-bold text-[#0B0B0C] truncate">{item.product.name}</h4>
+                  <h3 className="text-sm font-bold text-[#0B0B0C] truncate">{item.product.name}</h3>
                   <div className="text-[11px] text-[#6E6E73] flex items-center gap-1.5 flex-wrap">
                     <span>{item.selectedSize.name}</span>
                     {item.selectedAddons.map((a) => (
@@ -153,26 +166,35 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                       </span>
                     ))}
                   </div>
-                  <span className="text-xs font-extrabold text-[#0B0B0C] block mt-0.5">
+                  <span className="text-sm font-extrabold text-[#0B0B0C] block mt-0.5">
                     GHS {item.lineTotal.toFixed(2)}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 bg-black/[0.04] px-2 py-1 rounded-full">
+                <div className="flex items-center gap-1.5 bg-black/[0.04] p-1 rounded-full shrink-0">
                   <button
+                    type="button"
                     onClick={() => updateCartQuantity(item.cartItemId, -1)}
-                    className="w-6 h-6 rounded-full bg-white flex items-center justify-center text-black shadow-2xs apple-press"
+                    aria-label={item.quantity === 1 ? `Remove ${item.product.name}` : `Decrease ${item.product.name} quantity`}
+                    className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-black shadow-2xs apple-press"
                   >
-                    <Minus className="w-3 h-3" />
+                    {item.quantity === 1 ? (
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden />
+                    ) : (
+                      <Minus className="w-3.5 h-3.5" aria-hidden />
+                    )}
                   </button>
-                  <span className="text-xs font-bold text-black w-4 text-center">
+                  <span className="text-sm font-bold text-black w-5 text-center" aria-label={`Quantity ${item.quantity}`}>
                     {item.quantity}
                   </span>
                   <button
+                    type="button"
                     onClick={() => updateCartQuantity(item.cartItemId, 1)}
-                    className="w-6 h-6 rounded-full bg-white flex items-center justify-center text-black shadow-2xs apple-press"
+                    aria-label={`Increase ${item.product.name} quantity`}
+                    disabled={item.quantity >= 20}
+                    className="w-9 h-9 rounded-full bg-white flex items-center justify-center text-black shadow-2xs apple-press disabled:opacity-40"
                   >
-                    <Plus className="w-3 h-3" />
+                    <Plus className="w-3.5 h-3.5" aria-hidden />
                   </button>
                 </div>
               </div>
@@ -182,42 +204,57 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
 
         {/* 2. DELIVERY LOCATION & LANDMARK */}
         <div className="apple-glass-card rounded-[20px] p-3.5 space-y-2.5">
-          <h3 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
+          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
             Delivery Destination
-          </h3>
+          </h2>
 
           <div>
-            <label className="block text-[11px] font-bold text-[#6E6E73] mb-1">
+            <label htmlFor="checkout-street" className="block text-xs font-bold text-[#6E6E73] mb-1">
               Street Address (Accra)
             </label>
             <input
+              id="checkout-street"
               type="text"
+              autoComplete="street-address"
+              enterKeyHint="next"
+              required
+              aria-invalid={showAddressError && addressMissing}
+              aria-describedby={showAddressError && addressMissing ? 'checkout-street-error' : undefined}
               value={deliveryStreet}
               onChange={(e) => setDeliveryStreet(e.target.value)}
-              className="w-full text-xs font-semibold px-3 py-2 rounded-[12px] bg-black/[0.03] border border-black/[0.04] text-black focus:outline-none focus:bg-white"
+              className={`w-full text-sm font-semibold px-3 py-2.5 rounded-[12px] bg-black/[0.03] border text-black focus:outline-none focus:bg-white ${
+                showAddressError && addressMissing ? 'border-red-500' : 'border-black/[0.04]'
+              }`}
             />
+            {showAddressError && addressMissing && (
+              <p id="checkout-street-error" role="alert" className="text-xs font-semibold text-red-600 mt-1">
+                Enter a delivery address so your rider can find you.
+              </p>
+            )}
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-[#6E6E73] mb-1">
+            <label htmlFor="checkout-landmark" className="block text-xs font-bold text-[#6E6E73] mb-1">
               Landmark / Rider Notes
             </label>
             <input
+              id="checkout-landmark"
               type="text"
+              enterKeyHint="done"
               placeholder="e.g. Opposite Danquah Circle, blue gate"
               value={landmark}
               onChange={(e) => setLandmark(e.target.value)}
-              className="w-full text-xs font-semibold px-3 py-2 rounded-[12px] bg-black/[0.03] border border-black/[0.04] text-black focus:outline-none focus:bg-white"
+              className="w-full text-sm font-semibold px-3 py-2.5 rounded-[12px] bg-black/[0.03] border border-black/[0.04] text-black focus:outline-none focus:bg-white"
             />
           </div>
         </div>
 
         {/* 3. PROMO CODE */}
         <div className="apple-glass-card rounded-[20px] p-3.5 space-y-2">
-          <h3 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider flex items-center gap-1">
+          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider flex items-center gap-1">
             <Tag className="w-3.5 h-3.5 text-black" />
             Promo Code
-          </h3>
+          </h2>
 
           {appliedPromo ? (
             <div className="flex items-center justify-between bg-black text-white p-2.5 rounded-[12px]">
@@ -228,8 +265,9 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                 </span>
               </div>
               <button
+                type="button"
                 onClick={removePromoCode}
-                className="text-white/60 hover:text-white text-xs"
+                className="text-white/70 hover:text-white text-xs font-semibold px-2 min-h-[36px]"
               >
                 Remove
               </button>
@@ -238,14 +276,20 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             <form onSubmit={handleApplyPromo} className="flex gap-2">
               <input
                 type="text"
+                aria-label="Promo code"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="go"
                 placeholder="Try FRESHBITE10"
                 value={promoInput}
                 onChange={(e) => setPromoInput(e.target.value)}
-                className="flex-1 text-xs font-semibold px-3 py-2 rounded-[12px] bg-black/[0.03] border border-black/[0.04] text-black focus:outline-none uppercase focus:bg-white"
+                className="flex-1 min-w-0 text-sm font-semibold px-3 py-2.5 rounded-[12px] bg-black/[0.03] border border-black/[0.04] text-black focus:outline-none uppercase focus:bg-white"
               />
               <button
                 type="submit"
-                className="px-4 py-2 bg-black text-white rounded-[12px] text-xs font-bold apple-press"
+                className="px-4 min-h-[44px] bg-black text-white rounded-[12px] text-sm font-bold apple-press"
               >
                 Apply
               </button>
@@ -254,8 +298,9 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
 
           {promoMessage && (
             <p
-              className={`text-[10px] font-semibold ${
-                promoMessage.success ? 'text-[#34C759]' : 'text-red-500'
+              role="status"
+              className={`text-xs font-semibold ${
+                promoMessage.success ? 'text-[#1F8A3B]' : 'text-red-600'
               }`}
             >
               {promoMessage.text}
@@ -265,11 +310,11 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
 
         {/* 4. PAYMENT METHOD (APPLE WALLET STYLE) */}
         <div className="apple-glass-card rounded-[20px] p-3.5 space-y-2.5">
-          <h3 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
+          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
             Payment Method
-          </h3>
+          </h2>
 
-          <div className="space-y-2">
+          <div className="space-y-2" role="radiogroup" aria-label="Payment method">
             {[
               {
                 id: 'momo',
@@ -280,8 +325,8 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
               },
               {
                 id: 'card',
-                title: 'Apple Pay / Debit Card',
-                subtitle: 'Visa / Mastercard / Paystack',
+                title: 'Debit / Credit Card',
+                subtitle: 'Visa / Mastercard via Paystack',
                 icon: <CreditCard className="w-4 h-4 text-black" />,
                 badge: 'Instant'
               },
@@ -295,10 +340,13 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             ].map((method) => {
               const isSelected = paymentMethod === method.id;
               return (
-                <div
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
                   key={method.id}
-                  onClick={() => setPaymentMethod(method.id as any)}
-                  className={`p-3 rounded-[14px] border flex items-center justify-between cursor-pointer transition-all apple-press ${
+                  onClick={() => setPaymentMethod(method.id as 'momo' | 'card' | 'cash')}
+                  className={`w-full text-left p-3 rounded-[14px] border flex items-center justify-between cursor-pointer transition-all apple-press ${
                     isSelected
                       ? 'bg-black text-white border-black shadow-xs'
                       : 'bg-black/[0.02] text-black border-transparent hover:bg-black/[0.04]'
@@ -314,7 +362,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <h4 className="text-xs font-bold">{method.title}</h4>
+                        <span className="text-[13px] font-bold">{method.title}</span>
                         {method.badge && (
                           <span
                             className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full ${
@@ -325,9 +373,9 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                           </span>
                         )}
                       </div>
-                      <p className={`text-[10px] ${isSelected ? 'text-white/70' : 'text-[#6E6E73]'}`}>
+                      <span className={`block text-[11px] ${isSelected ? 'text-white/75' : 'text-[#6E6E73]'}`}>
                         {method.subtitle}
-                      </p>
+                      </span>
                     </div>
                   </div>
 
@@ -338,14 +386,14 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                   >
                     {isSelected && <div className="w-2 h-2 rounded-full bg-black" />}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
 
         {/* 5. SUMMARY RECEIPT */}
-        <div className="apple-glass-card rounded-[20px] p-3.5 space-y-2 text-xs">
+        <div className="apple-glass-card rounded-[20px] p-3.5 space-y-2 text-[13px]">
           <div className="flex justify-between text-[#6E6E73]">
             <span>Items Subtotal</span>
             <span className="font-semibold text-[#0B0B0C]">GHS {cartSubtotal.toFixed(2)}</span>
@@ -357,12 +405,12 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             </span>
           </div>
           {promoDiscount > 0 && (
-            <div className="flex justify-between text-[#34C759] font-semibold">
+            <div className="flex justify-between text-[#1F8A3B] font-semibold">
               <span>Promo Savings</span>
               <span>-GHS {promoDiscount.toFixed(2)}</span>
             </div>
           )}
-          <div className="border-t border-black/[0.05] pt-2 flex justify-between text-sm font-extrabold text-[#0B0B0C]">
+          <div className="border-t border-black/[0.05] pt-2 flex justify-between text-base font-extrabold text-[#0B0B0C]">
             <span>Total Payable</span>
             <span>GHS {grandTotal.toFixed(2)}</span>
           </div>
@@ -370,11 +418,13 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
       </div>
 
       {/* Sticky Bottom Glass Checkout Bar */}
-      <div className="p-4 apple-glass border-t border-black/[0.05] shrink-0 z-20">
+      <div className="px-4 pt-3 pb-safe-3 apple-glass border-t border-black/[0.05] shrink-0 z-20">
         <button
+          type="button"
           onClick={handleCheckout}
           disabled={isSubmitting}
-          className="w-full bg-black text-white font-extrabold py-3.5 rounded-[18px] text-xs flex items-center justify-between px-5 shadow-[0_10px_30px_rgba(0,0,0,0.25)] apple-press disabled:opacity-50"
+          aria-busy={isSubmitting}
+          className="w-full bg-black text-white font-extrabold py-4 rounded-[18px] text-sm flex items-center justify-between px-5 shadow-[0_10px_30px_rgba(0,0,0,0.25)] apple-press disabled:opacity-50"
         >
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#34C759] animate-pulse" />
@@ -389,13 +439,17 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
 
       {/* MTN MoMo USSD Prompt Modal */}
       {momoUssdPrompt && (
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 select-none animate-fadeIn">
-          <div className="bg-white rounded-[24px] max-w-xs w-full p-5 space-y-4 shadow-2xl border border-black/[0.05] text-center animate-scaleIn">
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-fadeIn">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="momo-title"
+            className="bg-white rounded-[24px] max-w-xs w-full p-5 space-y-4 shadow-2xl border border-black/[0.05] text-center animate-scaleIn">
             <div className="w-12 h-12 rounded-2xl bg-[#FFCC00] text-black mx-auto flex items-center justify-center font-black text-lg shadow-sm">
               MoMo
             </div>
             <div>
-              <h4 className="text-sm font-extrabold text-[#0B0B0C]">Approve MTN MoMo USSD</h4>
+              <h2 id="momo-title" className="text-base font-extrabold text-[#0B0B0C]">Approve MTN MoMo USSD</h2>
               <p className="text-xs text-[#6E6E73] mt-1">
                 Prompt sent to <strong>{user.phone || '024 123 4567'}</strong> for{' '}
                 <strong>GHS {grandTotal.toFixed(2)}</strong>.
@@ -408,11 +462,22 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             </div>
 
             <button
+              type="button"
               onClick={finalizeOrder}
               disabled={isSubmitting}
-              className="w-full bg-black text-white font-bold py-3 rounded-[14px] text-xs apple-press shadow-xs"
+              aria-busy={isSubmitting}
+              className="w-full bg-black text-white font-bold py-3.5 rounded-[14px] text-sm apple-press shadow-xs disabled:opacity-60"
             >
               {isSubmitting ? 'Verifying Payment...' : 'Simulate USSD Approval'}
+            </button>
+            {/* Previously there was no way out of this dialog */}
+            <button
+              type="button"
+              onClick={() => setMomoUssdPrompt(false)}
+              disabled={isSubmitting}
+              className="w-full min-h-[44px] text-sm font-semibold text-[#6E6E73] hover:text-black disabled:opacity-40"
+            >
+              Cancel and change payment
             </button>
           </div>
         </div>

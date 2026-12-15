@@ -24,16 +24,18 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
 
   if (!activeOrder) {
     return (
-      <div className="flex-1 flex flex-col justify-between p-6 bg-[#FBFBFC] select-none">
+      <div className="flex-1 flex flex-col justify-between p-6 pb-safe-4 bg-[#FBFBFC]">
         <div className="flex items-center justify-between py-2">
           <button
+            type="button"
             onClick={onBack}
-            className="w-9 h-9 rounded-full apple-glass flex items-center justify-center text-black apple-press"
+            aria-label="Back"
+            className="w-10 h-10 rounded-full apple-glass flex items-center justify-center text-black apple-press"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" aria-hidden />
           </button>
-          <h2 className="text-sm font-extrabold text-[#0B0B0C]">Live Order Status</h2>
-          <div className="w-9" />
+          <h1 className="text-base font-extrabold text-[#0B0B0C]">Live Order Status</h1>
+          <div className="w-10" />
         </div>
 
         <div className="text-center space-y-2">
@@ -42,8 +44,9 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
         </div>
 
         <button
+          type="button"
           onClick={onBack}
-          className="w-full bg-black text-white font-bold py-3.5 rounded-[16px] text-xs apple-press"
+          className="w-full bg-black text-white font-bold py-3.5 rounded-[16px] text-sm apple-press"
         >
           Return to Menu
         </button>
@@ -84,35 +87,49 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
     }
   ];
 
+  const STATUS_LABEL: Record<string, string> = {
+    pending: 'Waiting for the kitchen to confirm',
+    accepted: 'Order confirmed',
+    preparing: 'Being prepared',
+    ready: 'Packed and ready for pickup',
+    picked_up: 'Picked up by your rider',
+    en_route: 'Rider on the way',
+    delivered: 'Delivered',
+    declined: 'Declined by the kitchen'
+  };
+  const currentStepIndex = steps.reduce((acc, st, i) => (st.isDone ? i : acc), -1);
+
   return (
-    <div className="flex-1 flex flex-col bg-[#FBFBFC] overflow-hidden select-none relative">
+    <div className="flex-1 flex flex-col bg-[#FBFBFC] overflow-hidden relative">
       {/* Frosted Apple Glass Top Header */}
       <div className="px-4 py-3 apple-glass border-b border-black/[0.04] flex items-center justify-between shrink-0 z-20">
         <button
+          type="button"
           onClick={onBack}
-          className="w-9 h-9 rounded-full bg-black/[0.04] flex items-center justify-center text-black apple-press hover:bg-black/[0.08]"
+          aria-label="Back"
+          className="w-10 h-10 rounded-full bg-black/[0.04] flex items-center justify-center text-black apple-press hover:bg-black/[0.08]"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4" aria-hidden />
         </button>
-        <div className="text-center">
+        <div className="text-center min-w-0">
           <div className="flex items-center justify-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#34C759] animate-pulse" />
-            <h2 className="text-xs font-extrabold text-[#0B0B0C] tracking-tight">
+            <span className="w-2 h-2 rounded-full bg-[#34C759] animate-pulse" aria-hidden />
+            <h1 className="text-sm font-extrabold text-[#0B0B0C] tracking-tight">
               Order #{activeOrder.orderNumber}
-            </h2>
+            </h1>
           </div>
-          <p className="text-[10px] text-[#6E6E73] capitalize font-medium">
-            Status: {activeOrder.status.replace('_', ' ')}
+          <p className="text-[11px] text-[#6E6E73] font-medium" role="status" aria-live="polite">
+            {STATUS_LABEL[activeOrder.status] ?? activeOrder.status.replace(/_/g, ' ')}
           </p>
         </div>
-        <div className="w-9" />
+        <div className="w-10" />
       </div>
 
       {/* Interactive Map View */}
-      <div className="relative h-60 w-full bg-[#E5E7EB] shrink-0 overflow-hidden">
+      <div className="relative h-56 sm:h-64 w-full bg-[#E5E7EB] shrink-0 overflow-hidden" aria-hidden>
         {/* Stylized Accra Vector Map Grid */}
         <div className="absolute inset-0 bg-[#E8ECEF] opacity-90">
-          <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+          <svg className="w-full h-full" viewBox="0 0 360 240" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <pattern id="roadGrid" width="40" height="40" patternUnits="userSpaceOnUse">
                 <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#D1D5DB" strokeWidth="1" />
@@ -126,13 +143,14 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
               stroke="#0B0B0C"
               strokeWidth="4"
               strokeDasharray="6 6"
+              vectorEffect="non-scaling-stroke"
               className="animate-pulse"
             />
           </svg>
         </div>
 
         {/* Pin 1: Osu Kitchen */}
-        <div className="absolute left-12 bottom-10 z-10 flex flex-col items-center">
+        <div className="absolute z-10 flex flex-col items-center -translate-x-1/2 -translate-y-full" style={{ left: '16.7%', top: '75%' }}>
           <div className="apple-glass px-2 py-0.5 rounded-full text-[9px] font-bold text-black shadow-xs mb-1">
             Kitchen (Osu)
           </div>
@@ -142,7 +160,8 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
         </div>
 
         {/* Pin 2: Moving Driver (Motorbike) */}
-        <div className="absolute left-44 top-24 z-10 flex flex-col items-center animate-bounce">
+        <div className="absolute z-10 -translate-x-1/2 -translate-y-full" style={{ left: '51.4%', top: '41.7%' }}>
+          <div className="flex flex-col items-center animate-bounce">
           <div className="bg-[#34C759] text-black px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-sm mb-1 flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse" />
             <span>Kwame</span>
@@ -150,10 +169,11 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
           <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center shadow-lg border-2 border-[#34C759]">
             <Bike className="w-4 h-4 text-[#34C759]" />
           </div>
+          </div>
         </div>
 
         {/* Pin 3: Customer Dropoff */}
-        <div className="absolute right-8 top-10 z-10 flex flex-col items-center">
+        <div className="absolute z-10 flex flex-col items-center -translate-x-1/2 -translate-y-full" style={{ left: '88.9%', top: '25%' }}>
           <div className="apple-glass px-2 py-0.5 rounded-full text-[9px] font-bold text-black shadow-xs mb-1">
             Dropoff
           </div>
@@ -166,27 +186,31 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
         <div className="absolute bottom-3 right-3 z-20 apple-glass rounded-2xl px-3 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.12)] flex items-center gap-2 border border-white/80">
           <Clock className="w-3.5 h-3.5 text-black" />
           <div>
-            <span className="text-[10px] text-[#6E6E73] block leading-none font-medium">Estimated Arrival</span>
-            <span className="text-xs font-black text-black leading-tight">18 - 22 mins</span>
+            <span className="text-[11px] text-[#6E6E73] block leading-none font-medium">Estimated Arrival</span>
+            <span className="text-sm font-black text-black leading-tight">18–22 mins</span>
           </div>
         </div>
       </div>
 
       {/* Scrollable Progress & Driver Card */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3.5 no-scrollbar">
+      <div className="flex-1 scroll-area p-4 pb-safe-4 space-y-3.5 no-scrollbar">
+        <p className="sr-only">Estimated arrival 18 to 22 minutes.</p>
         {/* Driver Card */}
         {activeOrder.driver && (
           <div className="apple-glass-card rounded-[22px] p-3.5 flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-3">
               <img
                 src={activeOrder.driver.avatarUrl}
-                alt={activeOrder.driver.name}
+                alt=""
+                width={48}
+                height={48}
+                decoding="async"
                 className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-xs"
               />
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h4 className="text-xs font-extrabold text-[#0B0B0C]">{activeOrder.driver.name}</h4>
-                  <span className="text-[10px] font-bold text-[#34C759] bg-[#34C759]/10 px-1.5 py-0.2 rounded-full">
+                  <h2 className="text-sm font-extrabold text-[#0B0B0C]">{activeOrder.driver.name}</h2>
+                  <span className="text-[11px] font-bold text-[#1F8A3B] bg-[#34C759]/10 px-1.5 py-0.5 rounded-full">
                     ★ {activeOrder.driver.rating}
                   </span>
                 </div>
@@ -198,11 +222,12 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
 
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => setShowInAppCall(true)}
-                className="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center shadow-xs apple-press"
-                title="Call Driver"
+                aria-label={`Call ${activeOrder.driver.name}`}
+                className="w-11 h-11 rounded-full bg-black text-white flex items-center justify-center shadow-xs apple-press"
               >
-                <Phone className="w-4 h-4" />
+                <Phone className="w-4 h-4" aria-hidden />
               </button>
             </div>
           </div>
@@ -210,15 +235,21 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
 
         {/* Timeline Steps */}
         <div className="apple-glass-card rounded-[22px] p-4 space-y-3">
-          <h3 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
+          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
             Live Timeline
-          </h3>
+          </h2>
 
-          <div className="space-y-4">
+          <ol className="space-y-4">
             {steps.map((step, idx) => (
-              <div key={step.id} className="flex gap-3 relative">
+              <li
+                key={step.id}
+                className="flex gap-3 relative"
+                aria-current={idx === currentStepIndex ? 'step' : undefined}
+              >
+                <span className="sr-only">{step.isDone ? 'Completed: ' : 'Upcoming: '}</span>
                 {idx < steps.length - 1 && (
                   <div
+                    aria-hidden
                     className={`absolute left-3 top-6 bottom-[-16px] w-0.5 ${
                       step.isDone ? 'bg-black' : 'bg-black/[0.08]'
                     }`}
@@ -226,6 +257,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
                 )}
 
                 <div
+                  aria-hidden
                   className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 z-10 transition-colors ${
                     step.isDone
                       ? 'bg-black text-white shadow-2xs'
@@ -240,18 +272,18 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <h4
-                    className={`text-xs font-bold ${
-                      step.isDone ? 'text-[#0B0B0C]' : 'text-[#8E8E93]'
+                  <h3
+                    className={`text-[13px] font-bold ${
+                      step.isDone ? 'text-[#0B0B0C]' : 'text-[#6E6E73]'
                     }`}
                   >
                     {step.title}
-                  </h4>
-                  <p className="text-[11px] text-[#6E6E73] mt-0.5 leading-tight">{step.desc}</p>
+                  </h3>
+                  <p className="text-xs text-[#6E6E73] mt-0.5 leading-snug">{step.desc}</p>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </div>
 

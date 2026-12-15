@@ -10,6 +10,16 @@ export const platform = Capacitor.getPlatform();
 export async function initNativeApp() {
   if (!isNative) return;
 
+  // Inside the native shell behave like an app: no pinch-zoom on the chrome.
+  // (The web build keeps zoom enabled for accessibility.)
+  const viewport = document.querySelector('meta[name="viewport"]');
+  if (viewport) {
+    viewport.setAttribute(
+      'content',
+      'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
+    );
+  }
+
   await SplashScreen.hide();
 
   if (platform === 'ios') {

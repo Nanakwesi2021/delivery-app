@@ -37,9 +37,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
   ];
 
   return (
-    <div className="px-4 pb-3 pt-1 bg-transparent shrink-0 z-30 pointer-events-none select-none">
+    <nav
+      aria-label="Main"
+      className="px-4 pt-1 pb-safe-3 bg-transparent shrink-0 z-30 pointer-events-none select-none"
+    >
       {/* Floating Apple Glass Dock */}
-      <div className="apple-glass-dock rounded-full px-2 py-1.5 flex items-center justify-around shadow-[0_12px_36px_rgba(0,0,0,0.08)] border border-white/90 pointer-events-auto">
+      <div className="apple-glass-dock rounded-full px-2 py-1.5 flex items-center justify-around shadow-[0_12px_36px_rgba(0,0,0,0.08)] border border-white/90 pointer-events-auto max-w-md mx-auto">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -47,21 +50,24 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
               key={tab.id}
               type="button"
               onClick={() => onChangeTab(tab.id)}
-              className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-full transition-all duration-200 relative outline-none focus:outline-none focus:ring-0 focus-visible:outline-none apple-press ${
+              aria-current={isActive ? 'page' : undefined}
+              aria-label={tab.badge ? `${tab.label}, order in progress` : tab.label}
+              className={`flex-1 min-h-[48px] flex flex-col items-center justify-center py-1.5 px-1 rounded-full transition-all duration-200 relative apple-press ${
                 isActive
                   ? 'text-[#0B0B0C] bg-black/[0.06]'
-                  : 'text-[#8E8E93] hover:text-[#0B0B0C] hover:bg-black/[0.02]'
+                  : 'text-[#6E6E73] hover:text-[#0B0B0C] hover:bg-black/[0.02]'
               }`}
             >
-              <div className="relative">
+              <div className="relative" aria-hidden>
                 {tab.icon}
                 {tab.badge && (
                   <span className="absolute -top-1 -right-1.5 w-2 h-2 bg-[#34C759] rounded-full ring-2 ring-white animate-pulse" />
                 )}
               </div>
               <span
-                className={`text-[10px] tracking-tight mt-0.5 leading-none ${
-                  isActive ? 'font-black text-[#0B0B0C]' : 'font-semibold text-[#8E8E93]'
+                aria-hidden
+                className={`text-[11px] tracking-tight mt-1 leading-none ${
+                  isActive ? 'font-black text-[#0B0B0C]' : 'font-semibold text-[#6E6E73]'
                 }`}
               >
                 {tab.label}
@@ -70,6 +76,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
           );
         })}
       </div>
-    </div>
+    </nav>
   );
 };

@@ -38,30 +38,35 @@ export const VendorKitchenApp: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col bg-[#F4F4F6] overflow-hidden select-none font-sans">
       {/* Kitchen Top Bar (iPad Glass) */}
-      <div className="apple-glass px-5 py-3.5 border-b border-black/[0.05] flex items-center justify-between shrink-0 z-10 shadow-xs">
+      <div className="apple-glass px-4 sm:px-5 py-3 sm:py-3.5 border-b border-black/[0.05] flex items-center justify-between gap-3 shrink-0 z-10 shadow-xs">
         <button
+          type="button"
           onClick={() => setShowChefProfile(true)}
-          className="flex items-center gap-3 text-left hover:opacity-80 transition-opacity apple-press"
+          aria-label={`${chefProfile.name}, open chef profile`}
+          className="flex items-center gap-3 text-left hover:opacity-80 transition-opacity apple-press min-w-0"
         >
-          <div className="w-10 h-10 rounded-[14px] bg-black text-white flex items-center justify-center shadow-xs">
+          <div className="w-10 h-10 rounded-[14px] bg-black text-white flex items-center justify-center shadow-xs shrink-0">
             <ChefHat className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h1 className="text-sm font-extrabold text-[#0B0B0C] tracking-tight">{chefProfile.name}</h1>
-              <span className="text-[10px] font-bold bg-black/[0.05] text-[#6E6E73] px-2 py-0.5 rounded-full">
+              <h1 className="text-sm font-extrabold text-[#0B0B0C] tracking-tight whitespace-nowrap truncate">{chefProfile.name}</h1>
+              <span className="hidden sm:inline text-[10px] font-bold bg-black/[0.05] text-[#6E6E73] px-2 py-0.5 rounded-full whitespace-nowrap">
                 Head Chef
               </span>
             </div>
-            <p className="text-[11px] text-[#6E6E73]">{chefProfile.branch}</p>
+            <p className="text-[11px] text-[#6E6E73] truncate">{chefProfile.branch}</p>
           </div>
         </button>
 
         {/* Online / Offline Toggle */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           <button
+            type="button"
+            role="switch"
+            aria-checked={isKitchenOnline}
             onClick={() => setIsKitchenOnline(!isKitchenOnline)}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all apple-press ${
+            className={`flex items-center gap-2 px-3.5 min-h-[40px] whitespace-nowrap rounded-full text-xs font-bold transition-all apple-press ${
               isKitchenOnline
                 ? 'bg-black text-white shadow-xs'
                 : 'bg-black/[0.06] text-[#8E8E93]'
@@ -72,7 +77,8 @@ export const VendorKitchenApp: React.FC = () => {
                 isKitchenOnline ? 'bg-[#34C759] animate-pulse' : 'bg-[#8E8E93]'
               }`}
             />
-            <span>{isKitchenOnline ? 'Kitchen Accepting Orders' : 'Kitchen Paused'}</span>
+            <span className="sm:hidden">{isKitchenOnline ? 'Open' : 'Paused'}</span>
+            <span className="hidden sm:inline">{isKitchenOnline ? 'Kitchen Accepting Orders' : 'Kitchen Paused'}</span>
           </button>
         </div>
       </div>
@@ -96,17 +102,19 @@ export const VendorKitchenApp: React.FC = () => {
               View Ticket
             </button>
             <button
+              type="button"
               onClick={dismissKitchenAlert}
-              className="text-white/60 hover:text-white p-1"
+              aria-label="Dismiss alert"
+              className="text-white/60 hover:text-white w-9 h-9 flex items-center justify-center"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden />
             </button>
           </div>
         </div>
       )}
 
       {/* iPad Style Segmented Control Header */}
-      <div className="px-5 py-3 bg-transparent flex items-center justify-between border-b border-black/[0.04] shrink-0">
+      <div className="px-4 sm:px-5 py-3 bg-transparent flex items-center justify-between border-b border-black/[0.04] shrink-0">
         <div className="apple-glass rounded-[16px] p-1 flex items-center gap-1 border border-black/[0.05] shadow-2xs">
           {[
             { id: 'new', label: 'New Orders', count: newOrders.length },
