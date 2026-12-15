@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.freshbite.app',
+  appId: 'com.nanakwesi.freshbite',
   appName: 'FreshBite',
   webDir: 'dist',
   server: {
