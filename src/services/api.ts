@@ -114,6 +114,12 @@ export function mapProduct(p: any): Product {
   };
 }
 
+const toCoord = (v: any): number | undefined => {
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+};
+
 const toMs = (v: any): number | undefined => {
   if (v === undefined || v === null || v === '') return undefined;
   const n = typeof v === 'number' ? v : new Date(v).getTime();
@@ -133,8 +139,8 @@ export function mapOrder(o: any): Order {
       label: addr.label || 'Dropoff',
       street: addr.street || '',
       landmark: addr.landmark,
-      lat: Number(addr.lat) || 5.558,
-      lng: Number(addr.lng) || -0.184
+      lat: toCoord(addr.lat),
+      lng: toCoord(addr.lng)
     },
     items: (o.items || []).map((i: any, idx: number) => ({
       cartItemId: i.cartItemId || `line_${idx}`,
@@ -171,8 +177,9 @@ export function mapOrder(o: any): Order {
           vehicle: o.driver.vehicle,
           vehiclePlate: o.driver.vehiclePlate,
           rating: Number(o.driver.rating) || 5,
-          lat: o.driver.lat,
-          lng: o.driver.lng
+          lat: toCoord(o.driver.lat),
+          lng: toCoord(o.driver.lng),
+          locationUpdatedAt: toMs(o.driver.locationUpdatedAt)
         }
       : undefined
   };
@@ -191,7 +198,11 @@ export function mapOffer(o: any): DriverJobOffer {
     distanceKm: Number(o.distanceKm) || 0,
     estimatedMinutes: Number(o.estimatedMinutes) || 0,
     expiresInSeconds: Number(o.expiresInSeconds) || 30,
-    expiresAt: toMs(o.expiresAt)
+    expiresAt: toMs(o.expiresAt),
+    kitchenLat: toCoord(o.kitchenLat),
+    kitchenLng: toCoord(o.kitchenLng),
+    dropoffLat: toCoord(o.dropoffLat),
+    dropoffLng: toCoord(o.dropoffLng)
   };
 }
 
@@ -221,6 +232,18 @@ export interface StoreConfig {
   onlinePayments: boolean;
   paymentsTestMode: boolean;
   promoCodes: string[];
+  kitchen?: { name: string; address: string; lat: number; lng: number };
+}
+
+export interface FleetDriver {
+  id: string;
+  name: string;
+  vehicle: string;
+  vehiclePlate: string;
+  lat: number | null;
+  lng: number | null;
+  locationUpdatedAt: number | null;
+  activeOrder: { id: string; orderNumber: string; status: string } | null;
 }
 
 export type VerifyOtpResult =
@@ -282,7 +305,7 @@ export const api = {
     items: { productId: string; sizeId?: string; addonIds: string[]; quantity: number; specialInstructions?: string }[];
     paymentMethod: 'momo' | 'card' | 'cash';
     promoCode?: string;
-    deliveryAddress: { street: string; city?: string; landmark?: string };
+    deliveryAddress: { street: string; city?: string; landmark?: string; lat?: number; lng?: number };
     specialInstructions?: string;
   }) => mapOrder(await request<any>('/orders', { method: 'POST', body: data })),
   cancelOrder: async (id: string) => mapOrder(await request<any>(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' })),
@@ -315,6 +338,7 @@ export const api = {
   deleteMyAccount: () => request<any>('/privacy/delete-account', { method: 'POST', body: { confirmation: 'DELETE MY ACCOUNT' } }),
 
   // --- Admin ---
+  getFleet: () => request<{ kitchen: { name: string; address: string; lat: number; lng: number }; drivers: FleetDriver[] }>('/admin/fleet'),
   getAdminOverview: () =>
     request<{ totalOrders: number; totalRevenue: number; activeOrders: number; onlineDrivers: number }>('/admin/overview')
 };

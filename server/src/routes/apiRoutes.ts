@@ -12,6 +12,8 @@ import { OrderService } from '../services/OrderService';
 import { PaystackService } from '../services/PaystackService';
 import { getDeliveryFee, PROMO_CODES } from '../services/PricingService';
 import { io } from '../realtime';
+import { KITCHEN } from '../services/GeoService';
+import { DispatchService } from '../services/DispatchService';
 
 export const apiRouter = Router();
 
@@ -27,7 +29,8 @@ apiRouter.get('/config', (req, res) => {
     deliveryFeeGhs: getDeliveryFee(),
     onlinePayments: PaystackService.isConfigured(),
     paymentsTestMode: PaystackService.isMockMode() || (process.env.PAYSTACK_SECRET_KEY || '').startsWith('sk_test_'),
-    promoCodes: Object.keys(PROMO_CODES)
+    promoCodes: Object.keys(PROMO_CODES),
+    kitchen: KITCHEN
   });
 });
 
@@ -81,6 +84,11 @@ apiRouter.get('/drivers/me/status', requireAuth, requireRole('driver'), DriverCo
 // Privacy & Data Rights (Ghana Act 843)
 apiRouter.get('/privacy/my-data', requireAuth, PrivacyController.getMyData);
 apiRouter.post('/privacy/delete-account', requireAuth, PrivacyController.deleteMyAccount);
+
+// Live fleet map for ops
+apiRouter.get('/admin/fleet', requireAuth, requireRole('admin'), (req, res) => {
+  res.json(DispatchService.getFleet());
+});
 
 // Admin Analytics (authenticated, admin role)
 apiRouter.get('/admin/overview', requireAuth, requireRole('admin'), (req, res) => {

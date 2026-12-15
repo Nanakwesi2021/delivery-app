@@ -15,10 +15,19 @@ import {
 import { InAppCallModal } from '../common/InAppCallModal';
 import { startOnlinePayment } from '../../services/payments';
 import { Order } from '../../types';
+import { LiveTrackingMap } from './LiveTrackingMap';
 
-/** Honest, status-based arrival estimate (no live routing yet). */
-function arrivalEstimate(order: Order): string {
+/** Arrival estimate: from the live road route once the rider has the food, otherwise by status. */
+function arrivalEstimate(order: Order, routeMinutes: number | null = null): string {
   const elapsedMin = Math.floor(order.prepSecondsElapsed / 60);
+  if (routeMinutes !== null && ['picked_up', 'en_route'].includes(order.status)) {
+    const m = Math.max(1, Math.round(routeMinutes));
+    return m <= 1 ? 'Arriving now' : `${m}–${m + 4} mins`;
+  }
+  if (routeMinutes !== null && order.status === 'ready' && order.driver) {
+    const m = Math.max(3, Math.round(routeMinutes) + 3);
+    return `${m}–${m + 5} mins`;
+  }
   switch (order.status) {
     case 'pending':
       return 'Waiting for kitchen';
@@ -47,6 +56,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
   const { activeOrder, user, isDemo, cancelOrder, showNotice } = useApp();
   const [showInAppCall, setShowInAppCall] = useState<boolean>(false);
   const [busy, setBusy] = useState<'pay' | 'cancel' | null>(null);
+  const [routeMinutes, setRouteMinutes] = useState<number | null>(null);
 
   if (!activeOrder) {
     return (
@@ -129,14 +139,8 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
   const awaitingPayment =
     !isDemo && activeOrder.paymentMethod !== 'cash' && activeOrder.paymentStatus !== 'paid' && activeOrder.status === 'pending';
   const canCancel = !isDemo && activeOrder.status === 'pending';
-  const eta = arrivalEstimate(activeOrder);
+  const eta = arrivalEstimate(activeOrder, routeMinutes);
   const riderFirstName = activeOrder.driver?.name.split(' ')[0] || 'Rider';
-  // Rough rider position on the illustration: at the kitchen until pickup, then on the way.
-  const riderPin = ['picked_up', 'en_route'].includes(activeOrder.status)
-    ? { left: '51.4%', top: '41.7%' }
-    : activeOrder.status === 'delivered'
-      ? { left: '88.9%', top: '25%' }
-      : { left: '16.7%', top: '60%' };
 
   const payNow = async () => {
     setBusy('pay');
@@ -187,7 +191,19 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
         <div className="w-10" />
       </div>
 
-      {/* Interactive Map View */}
+      {/* Map: real OpenStreetMap in live mode, illustrated in the investor demo */}
+      {!isDemo ? (
+        <LiveTrackingMap order={activeOrder} onRouteMinutes={setRouteMinutes} className="h-56 sm:h-64 w-full shrink-0">
+        {/* Floating ETA Glass Badge */}
+        <div className="absolute bottom-3 right-3 z-[600] apple-glass rounded-2xl px-3 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.12)] flex items-center gap-2 border border-white/80">
+          <Clock className="w-3.5 h-3.5 text-black" />
+          <div>
+            <span className="text-[11px] text-[#6E6E73] block leading-none font-medium">Estimated Arrival</span>
+            <span className="text-sm font-black text-black leading-tight">{isDemo ? '18–22 mins' : eta}</span>
+          </div>
+        </div>
+        </LiveTrackingMap>
+      ) : (
       <div className="relative h-56 sm:h-64 w-full bg-[#E5E7EB] shrink-0 overflow-hidden" aria-hidden>
         {/* Stylized Accra Vector Map Grid */}
         <div className="absolute inset-0 bg-[#E8ECEF] opacity-90">
@@ -223,7 +239,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
 
         {/* Pin 2: Moving Driver (Motorbike) */}
         {(isDemo || activeOrder.driver) && (
-        <div className="absolute z-10 -translate-x-1/2 -translate-y-full" style={isDemo ? { left: '51.4%', top: '41.7%' } : riderPin}>
+        <div className="absolute z-10 -translate-x-1/2 -translate-y-full" style={{ left: '51.4%', top: '41.7%' }}>
           <div className="flex flex-col items-center animate-bounce">
           <div className="bg-[#34C759] text-black px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-sm mb-1 flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse" />
@@ -255,6 +271,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
           </div>
         </div>
       </div>
+      )}
 
       {/* Scrollable Progress & Driver Card */}
       <div className="flex-1 scroll-area p-4 pb-safe-4 space-y-3.5 no-scrollbar">

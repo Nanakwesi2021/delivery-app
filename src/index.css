@@ -269,3 +269,23 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- OpenStreetMap (Leaflet) ---------- */
+/* Monochrome tiles to match the black & white brand; markers stay in colour. */
+.fb-map .leaflet-tile-pane { filter: grayscale(1) contrast(1.04) brightness(1.03); }
+.fb-map .leaflet-container { background: #EDEDED; font-family: inherit; }
+.fb-map-dark .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(0.85) contrast(0.9); }
+.fb-map-dark .leaflet-container { background: #111114; }
+.fb-map .leaflet-control-attribution { font-size: 9px; background: rgba(255,255,255,0.8); padding: 0 4px; }
+.fb-marker { background: none; border: 0; }
+.fb-pin { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 34px; height: 34px; }
+.fb-pin-dot { width: 30px; height: 30px; border-radius: 9999px; background: #000; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.28); border: 2px solid #fff; }
+.fb-pin-rider .fb-pin-dot { border-color: #06C167; }
+.fb-pin-stale { opacity: 0.55; }
+.fb-pin-label { position: absolute; bottom: 36px; white-space: nowrap; background: #fff; color: #000; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 9999px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.fb-pin-rider .fb-pin-label { background: #06C167; }
+.fb-me { position: relative; display: block; width: 22px; height: 22px; }
+.fb-me-dot { position: absolute; inset: 4px; border-radius: 9999px; background: #000; border: 3px solid #fff; box-shadow: 0 0 0 2px #06C167, 0 2px 8px rgba(0,0,0,0.3); }
+.fb-me-pulse { position: absolute; inset: -6px; border-radius: 9999px; background: rgba(6,193,103,0.25); animation: fb-pulse 2s ease-out infinite; }
+@keyframes fb-pulse { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fb-me-pulse { animation: none; } }

@@ -70,8 +70,9 @@ export interface Order {
     label: string;
     street: string;
     landmark?: string;
-    lat: number;
-    lng: number;
+    /** Pin dropped by the customer (live orders may not have one). */
+    lat?: number;
+    lng?: number;
   };
   items: SelectedCartItem[];
   itemPrepList: OrderItemPrepStatus[];
@@ -100,6 +101,8 @@ export interface Order {
     rating: number;
     lat?: number;
     lng?: number;
+    /** When the rider's phone last reported GPS (ms). */
+    locationUpdatedAt?: number;
   };
 }
 
@@ -117,6 +120,10 @@ export interface DriverJobOffer {
   expiresInSeconds: number;
   /** Absolute expiry (live mode). */
   expiresAt?: number;
+  kitchenLat?: number;
+  kitchenLng?: number;
+  dropoffLat?: number;
+  dropoffLng?: number;
 }
 
 // 1. Customer Persona (Ama)
@@ -127,11 +134,15 @@ export interface CustomerProfile {
   email: string;
   isPhoneVerified: boolean;
   defaultAddress: string;
+  /** Map pin for the default address. */
+  defaultLocation?: { lat: number; lng: number } | null;
   savedAddresses: {
     id: string;
     label: string;
     address: string;
     isDefault: boolean;
+    lat?: number;
+    lng?: number;
   }[];
   favoritePayment: 'momo' | 'card' | 'cash';
   cutleryPreference: boolean;

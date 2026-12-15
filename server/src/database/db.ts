@@ -92,7 +92,8 @@ export const db = {
             user_id, vehicle_type, vehicle_plate, license_number, ghana_card_number, momo_number,
             rating: rating || 5.0, completed_deliveries: completed_deliveries || 0,
             today_earnings: today_earnings || 0.0, is_online: is_online ?? 1,
-            current_lat: 5.55602, current_lng: -0.1969
+            // Unknown until the rider's phone reports GPS.
+            current_lat: null, current_lng: null, location_updated_at: null
           });
           saveToDisk();
           return { changes: 1 };
@@ -133,8 +134,8 @@ export const db = {
         }
 
         if (sqlLower.startsWith('insert into driver_offers')) {
-          const [id, order_id, driver_id, payout_ghs, expires_at] = params;
-          store.driver_offers.push({ id, order_id, driver_id, payout_ghs, distance_km: 3.2, estimated_minutes: 18, status: 'pending', expires_at, created_at: new Date().toISOString() });
+          const [id, order_id, driver_id, payout_ghs, distance_km, estimated_minutes, expires_at] = params;
+          store.driver_offers.push({ id, order_id, driver_id, payout_ghs, distance_km, estimated_minutes, status: 'pending', expires_at, created_at: new Date().toISOString() });
           saveToDisk();
           return { changes: 1 };
         }
@@ -213,11 +214,12 @@ export const db = {
         }
 
         if (sqlLower.includes('update driver_profiles set current_lat')) {
-          const [lat, lng, driverId] = params;
+          const [lat, lng, updatedAt, driverId] = params;
           const dp = store.driver_profiles.find((p) => p.user_id === driverId);
           if (dp) {
             dp.current_lat = lat;
             dp.current_lng = lng;
+            dp.location_updated_at = updatedAt;
             saveToDisk();
           }
           return { changes: 1 };
@@ -396,8 +398,9 @@ export const db = {
             vehicle_type: dp?.vehicle_type || 'Motorbike (150cc)',
             vehicle_plate: dp?.vehicle_plate || 'GW-4821-24',
             rating: dp?.rating || 4.95,
-            current_lat: dp?.current_lat || 5.55602,
-            current_lng: dp?.current_lng || -0.1969
+            current_lat: dp?.location_updated_at ? dp.current_lat : null,
+            current_lng: dp?.location_updated_at ? dp.current_lng : null,
+            location_updated_at: dp?.location_updated_at || null
           };
         }
 
@@ -470,9 +473,11 @@ export const db = {
                 id: u.id,
                 name: u.name,
                 phone: u.phone,
-                current_lat: dp?.current_lat || 5.55602,
-                current_lng: dp?.current_lng || -0.1969,
-                vehicle_type: dp?.vehicle_type || 'Motorbike (150cc)'
+                current_lat: dp?.location_updated_at ? dp.current_lat : null,
+                current_lng: dp?.location_updated_at ? dp.current_lng : null,
+                location_updated_at: dp?.location_updated_at || null,
+                vehicle_type: dp?.vehicle_type || 'Motorbike (150cc)',
+                vehicle_plate: dp?.vehicle_plate || ''
               };
             });
         }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { API_BASE, api } from '../../services/api';
+import { AdminFleetMap } from './AdminFleetMap';
 import {
   LayoutDashboard,
   UtensilsCrossed,
@@ -420,8 +421,12 @@ export const AdminDashboard: React.FC = () => {
             {/* Split layout: Live Map (7.3) & Recent Orders Panel (7.4) */}
             {/* Split layout: Live Map (7.3) & Recent Orders Panel (7.4) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
-              {/* 7.3 Live Map: illustrative fleet with sample riders, so demo only for now */}
-              {isDemo && (
+              {/* 7.3 Live Map: real riders on OpenStreetMap in live mode; illustrated in the demo */}
+              {!isDemo ? (
+                <div className="lg:col-span-7 bg-white min-w-0 overflow-hidden rounded-[16px] border border-[#F0F0F0] p-4 shadow-xs">
+                  <AdminFleetMap />
+                </div>
+              ) : (
               <div className="lg:col-span-7 bg-white min-w-0 overflow-hidden rounded-[16px] border border-[#F0F0F0] p-4 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
@@ -583,7 +588,7 @@ export const AdminDashboard: React.FC = () => {
               )}
 
               {/* 7.4 Recent Orders Panel */}
-              <div className={`${isDemo ? 'lg:col-span-5' : 'lg:col-span-12'} bg-white min-w-0 rounded-[12px] border border-[#F0F0F0] p-4 flex flex-col shadow-xs`}>
+              <div className={`lg:col-span-5 bg-white min-w-0 rounded-[12px] border border-[#F0F0F0] p-4 flex flex-col shadow-xs`}>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-extrabold text-[#000000] uppercase tracking-wider">
                     Recent Orders ({orders.length})

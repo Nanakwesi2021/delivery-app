@@ -23,6 +23,10 @@ import {
 import { DriverJobOffer } from '../../types';
 import { DriverProfileModal } from './DriverProfileModal';
 import { InAppCallModal } from '../common/InAppCallModal';
+import { RiderLiveMap } from './RiderLiveMap';
+import { DEFAULT_KITCHEN } from '../../config/map';
+import { distanceKm } from '../../services/geo';
+import type { Route } from '../../services/geo';
 
 export const DriverApp: React.FC = () => {
   const {
@@ -36,8 +40,28 @@ export const DriverApp: React.FC = () => {
     updateOrderStatus,
     completeDriverDelivery,
     driverProfile,
-    isDemo
+    isDemo,
+    storeConfig,
+    orders,
+    driverPosition,
+    driverGpsError
   } = useApp();
+  const [tripRoute, setTripRoute] = useState<Route | null>(null);
+
+  // Live: today's finished jobs and roughly how far they were (kitchen -> pin, road-adjusted).
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const todaysTrips = orders.filter(
+    (o) => o.status === 'delivered' && o.driver?.id === driverProfile.id && (o.deliveredAt || o.createdAt) >= startOfDay.getTime()
+  );
+  const kitchenPt = storeConfig?.kitchen || DEFAULT_KITCHEN;
+  const todaysKm = todaysTrips.reduce(
+    (sum, o) =>
+      o.deliveryAddress.lat !== undefined && o.deliveryAddress.lng !== undefined
+        ? sum + distanceKm(kitchenPt, { lat: o.deliveryAddress.lat, lng: o.deliveryAddress.lng }) * 1.35
+        : sum,
+    0
+  );
   // Offers that timed out on this device (live): hidden here; the server re-offers them later.
   const [expiredOfferIds, setExpiredOfferIds] = useState<Set<string>>(() => new Set());
   const [offerTotal, setOfferTotal] = useState<number>(30);
@@ -169,7 +193,7 @@ export const DriverApp: React.FC = () => {
                 <span className="w-2.5 h-2.5 rounded-full bg-[#34C759] animate-pulse" />
                 <span className="text-xs font-extrabold uppercase tracking-widest text-[#34C759]">
                   {['accepted', 'preparing', 'ready'].includes(driverActiveDelivery.status)
-                    ? 'HEAD TO OSU KITCHEN'
+                    ? 'HEAD TO THE KITCHEN'
                     : 'EN ROUTE TO CUSTOMER'}
                 </span>
               </div>
@@ -193,14 +217,20 @@ export const DriverApp: React.FC = () => {
             </div>
             ) : (() => {
               const toKitchen = ['accepted', 'preparing', 'ready'].includes(driverActiveDelivery.status);
+              const kitchen = storeConfig?.kitchen || DEFAULT_KITCHEN;
+              const addr = driverActiveDelivery.deliveryAddress;
               const destination = toKitchen
-                ? 'Oxford Street, Osu, Accra'
-                : [driverActiveDelivery.deliveryAddress.street, driverActiveDelivery.deliveryAddress.landmark, 'Accra']
-                    .filter(Boolean)
-                    .join(', ');
+                ? kitchen.address
+                : [addr.street, addr.landmark].filter(Boolean).join(', ');
+              // Navigate to the exact pin when we have one; the text is just for the rider to read.
+              const navTarget = toKitchen
+                ? `${kitchen.lat},${kitchen.lng}`
+                : addr.lat !== undefined && addr.lng !== undefined
+                  ? `${addr.lat},${addr.lng}`
+                  : `${destination}, Accra`;
               return (
                 <a
-                  href={`https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&destination=${encodeURIComponent(destination)}`}
+                  href={`https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&destination=${encodeURIComponent(navTarget)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-3 bg-white/5 p-3 rounded-[16px] border border-white/10 hover:bg-white/10"
@@ -211,6 +241,11 @@ export const DriverApp: React.FC = () => {
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-extrabold text-white">
                       {toKitchen ? 'Directions to the kitchen' : 'Directions to the customer'}
+                      {tripRoute && (
+                        <span className="text-[#34C759]">
+                          {' '}· {Math.max(1, Math.round(tripRoute.minutes))} min · {tripRoute.distanceKm.toFixed(1)} km
+                        </span>
+                      )}
                     </p>
                     <p className="text-[11px] text-white/60 truncate">{destination}</p>
                   </div>
@@ -219,6 +254,11 @@ export const DriverApp: React.FC = () => {
             })()}
           </div>
 
+          {/* Live OpenStreetMap (demo keeps the illustration) */}
+          {!isDemo ? (
+            <RiderLiveMap order={driverActiveDelivery} onRoute={setTripRoute} className="absolute inset-0 z-0" />
+          ) : (
+            <>
           {/* Stylized Vector Route Canvas with Real-Time Marker Drift */}
           <div className="absolute inset-0 bg-[#08080A] opacity-90 overflow-hidden flex items-center justify-center">
             <div className="w-full h-full relative">
@@ -247,6 +287,8 @@ export const DriverApp: React.FC = () => {
               </div>
             </div>
           </div>
+            </>
+          )}
 
           {/* Bottom Action Glass Card */}
           <div className="apple-glass-dark rounded-[24px] p-4 space-y-3 z-10 border border-white/15 shadow-2xl">
@@ -318,6 +360,10 @@ export const DriverApp: React.FC = () => {
       ) : (
         /* 6.1 HOME SCREEN: LIVE REAL-TIME DISPATCH RADAR & TELEMETRY */
         <div className="flex-1 flex flex-col justify-between p-3.5 relative overflow-hidden">
+          {!isDemo ? (
+            <RiderLiveMap className="absolute inset-0 z-0" />
+          ) : (
+            <>
           {/* Background Live Accra Street Map with Live Rotating Radar Beam & Telemetry */}
           <div className="absolute inset-0 z-0 bg-[#070709] overflow-hidden">
             <svg className="w-full h-full opacity-60" xmlns="http://www.w3.org/2000/svg">
@@ -414,6 +460,8 @@ export const DriverApp: React.FC = () => {
               </div>
             </div>
           </div>
+            </>
+          )}
 
           {/* Top Floating Glass Bar */}
           <div className="relative z-10 flex items-center justify-between gap-2.5">
@@ -461,7 +509,8 @@ export const DriverApp: React.FC = () => {
                 </button>
               )}
 
-              {/* Heatmap Layers Toggle */}
+              {/* Heatmap Layers Toggle (illustrated demo map only) */}
+              {isDemo && (
               <button
                 onClick={() => setShowHeatmap(!showHeatmap)}
                 className={`w-10 h-10 rounded-full flex items-center justify-center border transition-all apple-press shadow-xl ${
@@ -473,6 +522,7 @@ export const DriverApp: React.FC = () => {
               >
                 <Flame className="w-4 h-4" />
               </button>
+              )}
             </div>
           </div>
 
@@ -480,7 +530,15 @@ export const DriverApp: React.FC = () => {
           <div className="relative z-10 flex items-center justify-between px-3 py-1.5 apple-glass-dark rounded-[16px] border border-white/10 text-[10px] text-white/70">
             <div className="flex items-center gap-1.5">
               <Radio className="w-3 h-3 text-[#34C759] animate-pulse" />
-              <span className="font-mono font-semibold">5.5560° N, 0.1821° W</span>
+              <span className="font-mono font-semibold">
+                {isDemo
+                  ? '5.5560° N, 0.1821° W'
+                  : driverPosition
+                    ? `${Math.abs(driverPosition.lat).toFixed(4)}° ${driverPosition.lat >= 0 ? 'N' : 'S'}, ${Math.abs(driverPosition.lng).toFixed(4)}° ${driverPosition.lng >= 0 ? 'E' : 'W'}`
+                    : isDriverOnline
+                      ? 'Waiting for GPS…'
+                      : 'GPS off'}
+              </span>
             </div>
             <div className="flex items-center gap-1.5">
               <Clock className="w-3 h-3 text-white/50" />
@@ -488,9 +546,13 @@ export const DriverApp: React.FC = () => {
                 {formatShiftTime(liveSeconds)}
               </span>
             </div>
-            <div className="flex items-center gap-1 text-[#34C759] font-bold">
+            <div className={`flex items-center gap-1 font-bold ${isDemo || (driverPosition && !driverGpsError) ? 'text-[#34C759]' : 'text-white/50'}`}>
               <Wifi className="w-3 h-3" />
-              <span>GPS Live</span>
+              <span>
+                {isDemo || (driverPosition && !driverGpsError)
+                  ? `GPS Live${!isDemo && driverPosition?.accuracy ? ` ±${Math.round(driverPosition.accuracy)}m` : ''}`
+                  : 'No GPS'}
+              </span>
             </div>
           </div>
 
@@ -541,7 +603,7 @@ export const DriverApp: React.FC = () => {
                     Today's Settled Payout
                   </span>
                   <span className="text-xl font-black text-white">
-                    GHS {driverProfile.todayEarnings > 0 ? driverProfile.todayEarnings.toFixed(2) : '184.50'}
+                    GHS {isDemo && driverProfile.todayEarnings <= 0 ? '184.50' : driverProfile.todayEarnings.toFixed(2)}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 bg-[#34C759]/15 text-[#34C759] px-2.5 py-1 rounded-full border border-[#34C759]/30 text-[10px] font-extrabold">
@@ -554,17 +616,17 @@ export const DriverApp: React.FC = () => {
                 <div className="p-2.5 bg-white/5 rounded-[14px] border border-white/5">
                   <Bike className="w-4 h-4 mx-auto mb-1 text-[#34C759]" />
                   <span className="text-[10px] text-white/60 block font-medium">Completed</span>
-                  <span className="text-xs font-bold text-white">8 Orders</span>
+                  <span className="text-xs font-bold text-white">{isDemo ? '8 Orders' : `${todaysTrips.length} ${todaysTrips.length === 1 ? 'Order' : 'Orders'}`}</span>
                 </div>
                 <div className="p-2.5 bg-white/5 rounded-[14px] border border-white/5">
                   <Navigation className="w-4 h-4 mx-auto mb-1 text-white/60" />
                   <span className="text-[10px] text-white/60 block font-medium">Distance</span>
-                  <span className="text-xs font-bold text-white">26.8 km</span>
+                  <span className="text-xs font-bold text-white">{isDemo ? '26.8 km' : `≈${todaysKm.toFixed(1)} km`}</span>
                 </div>
                 <div className="p-2.5 bg-white/5 rounded-[14px] border border-white/5">
                   <Award className="w-4 h-4 mx-auto mb-1 text-amber-400" />
                   <span className="text-[10px] text-white/60 block font-medium">Rating</span>
-                  <span className="text-xs font-bold text-white">4.95 ★</span>
+                  <span className="text-xs font-bold text-white">{isDemo ? '4.95' : driverProfile.rating} ★</span>
                 </div>
               </div>
             </div>

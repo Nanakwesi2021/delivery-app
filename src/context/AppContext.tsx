@@ -264,6 +264,9 @@ interface AppContextType {
   dismissKitchenAlert: () => void;
   // Driver State
   isDriverOnline: boolean;
+  /** Live mode: this rider's latest GPS fix. */
+  driverPosition: { lat: number; lng: number; accuracy?: number } | null;
+  driverGpsError: string | null;
   setIsDriverOnline: (online: boolean) => void;
   driverOffers: DriverJobOffer[];
   acceptDriverJobOffer: (offerId: string) => void;
@@ -718,10 +721,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsKitchenOnlineState(isOpen);
         setStoreConfig((prev) => (prev ? { ...prev, kitchenOpen: isOpen } : prev));
       });
-      socket.on('DRIVER_LOCATION_UPDATE', ({ driverId, lat, lng }: { driverId: string; lat: number; lng: number }) => {
-        setOrders((prev) =>
-          prev.map((o) => (o.driver?.id === driverId ? { ...o, driver: { ...o.driver, lat, lng } } : o))
-        );
+      socket.on('DRIVER_LOCATION_UPDATE', (p: { driverId: string; lat: number; lng: number; at?: number }) => {
+        const { driverId, lat, lng } = p;
+        const at = p.at || Date.now();
+        const move = (o: Order): Order =>
+          o.driver?.id === driverId ? { ...o, driver: { ...o.driver, lat, lng, locationUpdatedAt: at } } : o;
+        setOrders((prev) => prev.map(move));
+        // The tracking screen reads the active order, which is kept separately.
+        setActiveOrderState((prev) => (prev ? move(prev) : prev));
+        // The ops fleet map listens for every rider.
+        window.dispatchEvent(new CustomEvent('freshbite:driver-location', { detail: { driverId, lat, lng, at } }));
       });
     });
 
@@ -738,19 +747,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Drivers share their position while online so the customer and ops can follow the ride.
+  // Riders share their position while online so the customer and ops can follow the ride.
+  // The rider's own map uses every fix; the server gets one every few seconds (or on a big move).
+  const [driverPosition, setDriverPosition] = useState<{ lat: number; lng: number; accuracy?: number } | null>(null);
+  const [driverGpsError, setDriverGpsError] = useState<string | null>(null);
   useEffect(() => {
-    if (!IS_LIVE || session?.role !== 'driver' || !isDriverOnline || !('geolocation' in navigator)) return;
-    let last = 0;
+    if (!IS_LIVE || session?.role !== 'driver' || !isDriverOnline) return;
+    if (!('geolocation' in navigator)) {
+      setDriverGpsError('This device can’t share its location.');
+      return;
+    }
+    let lastSentAt = 0;
+    let lastSent: { lat: number; lng: number } | null = null;
     const id = navigator.geolocation.watchPosition(
       (pos) => {
+        const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setDriverPosition({ ...here, accuracy: pos.coords.accuracy });
+        setDriverGpsError(null);
         const now = Date.now();
-        if (now - last < 10_000) return;
-        last = now;
-        api.sendLocation(pos.coords.latitude, pos.coords.longitude).catch(() => undefined);
+        const moved = lastSent ? Math.hypot(here.lat - lastSent.lat, here.lng - lastSent.lng) * 111_000 : Infinity;
+        if (now - lastSentAt < 4_000 && moved < 60) return;
+        if (now - lastSentAt < 1_500) return;
+        lastSentAt = now;
+        lastSent = here;
+        api.sendLocation(here.lat, here.lng).catch(() => undefined);
       },
-      () => undefined,
-      { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 }
+      (err) =>
+        setDriverGpsError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location is off. Customers can’t see you coming — allow location for this site.'
+            : 'Waiting for GPS signal…'
+        ),
+      { enableHighAccuracy: true, maximumAge: 5_000, timeout: 20_000 }
     );
     return () => navigator.geolocation.clearWatch(id);
   }, [session, isDriverOnline]);
@@ -1029,7 +1057,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })),
         paymentMethod: details.paymentMethod,
         promoCode: appliedPromo || undefined,
-        deliveryAddress: { street: details.deliveryStreet.trim(), city: 'Accra', landmark: details.landmark?.trim() || undefined },
+        deliveryAddress: {
+          street: details.deliveryStreet.trim(),
+          city: 'Accra',
+          landmark: details.landmark?.trim() || undefined,
+          // The map pin is what the rider navigates to.
+          ...(customerProfile.defaultLocation ? { lat: customerProfile.defaultLocation.lat, lng: customerProfile.defaultLocation.lng } : {})
+        },
         specialInstructions: details.specialInstructions?.trim() || undefined
       });
       upsertOrder(order);
@@ -1330,6 +1364,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         kitchenNewOrderAlert,
         dismissKitchenAlert,
         isDriverOnline,
+        driverPosition,
+        driverGpsError,
         setIsDriverOnline,
         driverOffers,
         acceptDriverJobOffer,

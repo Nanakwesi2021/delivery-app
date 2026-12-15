@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { startOnlinePayment } from '../../services/payments';
+import { LiveMap, MapMarker } from '../map';
+import { LocationSelectorModal } from './LocationSelectorModal';
+import { DEFAULT_KITCHEN } from '../../config/map';
 import {
   ArrowLeft,
   Plus,
@@ -15,7 +18,8 @@ import {
   Sparkles,
   Check,
   ChevronRight,
-  Smartphone
+  Smartphone,
+  MapPin
 } from 'lucide-react';
 
 interface CartCheckoutViewProps {
@@ -65,14 +69,34 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
     if (res.success) setPromoInput('');
   };
 
-  const addressMissing = deliveryStreet.trim().length < 5;
+  // Live: the rider navigates to a map pin, so one is required.
+  const pin = !isDemo ? user.defaultLocation : null;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  useEffect(() => {
+    if (!isDemo && user.defaultAddress) setDeliveryStreet(user.defaultAddress);
+  }, [isDemo, user.defaultAddress]);
+  const kitchen = storeConfig?.kitchen || DEFAULT_KITCHEN;
+  const pinMarkers = useMemo<MapMarker[]>(
+    () =>
+      pin
+        ? [
+            { id: 'kitchen', kind: 'kitchen', lat: kitchen.lat, lng: kitchen.lng },
+            { id: 'dropoff', kind: 'dropoff', lat: pin.lat, lng: pin.lng, label: 'You' }
+          ]
+        : [],
+    [pin?.lat, pin?.lng, kitchen.lat, kitchen.lng] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const pinMissing = !isDemo && !pin;
+  const addressMissing = deliveryStreet.trim().length < 5 || pinMissing;
   const [showAddressError, setShowAddressError] = useState<boolean>(false);
 
   const handleCheckout = () => {
     if (cart.length === 0 || isSubmitting) return;
     if (addressMissing) {
       setShowAddressError(true);
-      document.getElementById('checkout-street')?.focus();
+      if (pinMissing) setPickerOpen(true);
+      else document.getElementById('checkout-street')?.focus();
       return;
     }
 
@@ -252,6 +276,47 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             Delivery Destination
           </h2>
 
+          {!isDemo &&
+            (pin ? (
+              <div className="rounded-[14px] overflow-hidden border border-black/[0.06]">
+                <LiveMap
+                  className="h-32 w-full"
+                  ariaLabel="Your delivery pin on the map"
+                  markers={pinMarkers}
+                  initialCenter={pin}
+                  fitKey={`${pin.lat},${pin.lng}`}
+                  fallbackLineIds={['kitchen', 'dropoff']}
+                />
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(true)}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-white text-left"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <MapPin className="w-4 h-4 shrink-0 text-black" aria-hidden />
+                    <span className="text-xs font-semibold text-[#545454] truncate">Pinned on the map</span>
+                  </span>
+                  <span className="text-xs font-bold text-black underline shrink-0">Move pin</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className={`w-full flex items-center gap-3 p-3 rounded-[14px] border-2 border-dashed text-left ${
+                  showAddressError ? 'border-red-500' : 'border-black/20'
+                }`}
+              >
+                <span className="w-9 h-9 rounded-full bg-black flex items-center justify-center shrink-0">
+                  <MapPin className="w-4 h-4 text-[#06C167]" aria-hidden />
+                </span>
+                <span>
+                  <span className="block text-sm font-bold text-black">Pin your delivery spot</span>
+                  <span className="block text-xs text-[#545454]">Riders navigate straight to your pin.</span>
+                </span>
+              </button>
+            ))}
+
           <div>
             <label htmlFor="checkout-street" className="block text-xs font-bold text-[#6E6E73] mb-1">
               Street Address (Accra)
@@ -272,7 +337,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             />
             {showAddressError && addressMissing && (
               <p id="checkout-street-error" role="alert" className="text-xs font-semibold text-red-600 mt-1">
-                Enter a delivery address so your rider can find you.
+                {pinMissing ? 'Pin your location on the map so your rider can find you.' : 'Enter a delivery address so your rider can find you.'}
               </p>
             )}
           </div>
@@ -544,6 +609,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
           </div>
         </div>
       )}
+      {pickerOpen && <LocationSelectorModal onClose={() => setPickerOpen(false)} />}
     </div>
   );
 };

@@ -131,8 +131,9 @@ export class OrderService {
           vehicle: dRow.vehicle_type,
           vehiclePlate: dRow.vehicle_plate,
           rating: dRow.rating,
-          lat: dRow.current_lat,
-          lng: dRow.current_lng
+          lat: dRow.current_lat ?? null,
+          lng: dRow.current_lng ?? null,
+          locationUpdatedAt: dRow.location_updated_at ? Date.parse(dRow.location_updated_at) : null
         };
       }
     }

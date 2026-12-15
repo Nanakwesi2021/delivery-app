@@ -2,10 +2,17 @@ import crypto from 'crypto';
 import { db } from '../database/db';
 import { io } from '../realtime';
 import { OrderService } from './OrderService';
+import { KITCHEN, LOCATION_STALE_MS, LatLng, distanceKm, estimateTrip, isLatLng } from './GeoService';
 
 const OFFER_TTL_SECONDS = 45;
-const KITCHEN_NAME = process.env.KITCHEN_NAME || 'FreshBite Ghost Kitchen (Osu)';
-const KITCHEN_ADDRESS = process.env.KITCHEN_ADDRESS || 'Oxford Street, Osu, Accra';
+const KITCHEN_NAME = KITCHEN.name;
+const KITCHEN_ADDRESS = KITCHEN.address;
+
+/** Where the rider is, if their phone reported recently. */
+const freshPosition = (d: any): LatLng | null =>
+  d?.location_updated_at && Date.now() - new Date(d.location_updated_at).getTime() < LOCATION_STALE_MS && isLatLng({ lat: d.current_lat, lng: d.current_lng })
+    ? { lat: Number(d.current_lat), lng: Number(d.current_lng) }
+    : null;
 
 const isLive = (offer: any) => offer.status === 'pending' && new Date(offer.expires_at).getTime() > Date.now();
 
@@ -19,6 +26,10 @@ export class DispatchService {
       orderNumber: order.order_number,
       restaurantName: KITCHEN_NAME,
       restaurantAddress: KITCHEN_ADDRESS,
+      kitchenLat: KITCHEN.lat,
+      kitchenLng: KITCHEN.lng,
+      dropoffLat: isLatLng(address) ? Number(address.lat) : null,
+      dropoffLng: isLatLng(address) ? Number(address.lng) : null,
       customerName: order.customer_name,
       deliveryAddress: [address.street, address.landmark].filter(Boolean).join(' · ') || 'Accra',
       payoutGhs: offer.payout_ghs,
@@ -62,9 +73,21 @@ export class DispatchService {
 
     if (drivers.length === 0) return;
 
-    // Prefer the driver who has been offered this order the fewest times.
+    // Prefer riders offered this order the fewest times, then the one closest to the kitchen
+    // (riders with no recent GPS go after those we can place).
     const offeredCount = (id: string) => previous.filter((o) => o.driver_id === id).length;
-    const candidateDriver = drivers.slice().sort((a, b) => offeredCount(a.id) - offeredCount(b.id))[0];
+    const toKitchen = (d: any) => {
+      const p = freshPosition(d);
+      return p ? distanceKm(p, KITCHEN) : Number.POSITIVE_INFINITY;
+    };
+    const candidateDriver = drivers
+      .slice()
+      .sort((a, b) => offeredCount(a.id) - offeredCount(b.id) || toKitchen(a) - toKitchen(b))[0];
+
+    const dropoff = JSON.parse(order.delivery_address_json || '{}');
+    const riderAt = freshPosition(candidateDriver);
+    const stops: LatLng[] = [...(riderAt ? [riderAt] : []), KITCHEN, ...(isLatLng(dropoff) ? [{ lat: Number(dropoff.lat), lng: Number(dropoff.lng) }] : [])];
+    const trip = stops.length >= 2 ? estimateTrip(stops) : { distanceKm: 3.5, minutes: 18 };
 
     const offerId = `off_${crypto.randomUUID()}`;
     const payoutGhs = Math.round(order.delivery_fee * 0.8 * 100) / 100;
@@ -72,8 +95,8 @@ export class DispatchService {
 
     db.prepare(`
       INSERT INTO driver_offers (id, order_id, driver_id, payout_ghs, distance_km, estimated_minutes, status, expires_at)
-      VALUES (?, ?, ?, ?, 3.2, 18, 'pending', ?)
-    `).run(offerId, orderId, candidateDriver.id, payoutGhs, expiresAt);
+      VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
+    `).run(offerId, orderId, candidateDriver.id, payoutGhs, trip.distanceKm, trip.minutes, expiresAt);
 
     const offer = db.prepare('SELECT * FROM driver_offers WHERE id = ?').get(offerId);
     if (io) {
@@ -117,17 +140,48 @@ export class DispatchService {
     this.triggerDriverSearch(offer.order_id);
   }
 
+  /** Online riders and where they are, for the ops map. */
+  static getFleet() {
+    const drivers = db.prepare(`
+      SELECT u.id, u.name, u.phone, dp.current_lat, dp.current_lng, dp.vehicle_type
+      FROM users u
+      JOIN driver_profiles dp ON u.id = dp.user_id
+      WHERE u.role = 'driver' AND dp.is_online = 1
+    `).all() as any[];
+    const orders = (db.prepare('SELECT * FROM orders').all() as any[]).filter(
+      (o) => o.driver_id && ['accepted', 'preparing', 'ready', 'picked_up'].includes(o.status)
+    );
+    return {
+      kitchen: KITCHEN,
+      drivers: drivers.map((d) => {
+        const job = orders.find((o) => o.driver_id === d.id);
+        const pos = freshPosition(d);
+        return {
+          id: d.id,
+          name: d.name,
+          vehicle: d.vehicle_type,
+          vehiclePlate: d.vehicle_plate || '',
+          lat: pos?.lat ?? null,
+          lng: pos?.lng ?? null,
+          locationUpdatedAt: d.location_updated_at ? Date.parse(d.location_updated_at) : null,
+          activeOrder: job ? { id: job.id, orderNumber: job.order_number, status: job.status } : null
+        };
+      })
+    };
+  }
+
   static updateDriverLocation(driverId: string, lat: number, lng: number) {
+    const at = new Date().toISOString();
     db.prepare(`
-      UPDATE driver_profiles SET current_lat = ?, current_lng = ? WHERE user_id = ?
-    `).run(lat, lng, driverId);
+      UPDATE driver_profiles SET current_lat = ?, current_lng = ?, location_updated_at = ? WHERE user_id = ?
+    `).run(lat, lng, at, driverId);
 
     if (io) {
-      const payload = { driverId, lat, lng, at: Date.now() };
+      const payload = { driverId, lat, lng, at: Date.parse(at) };
       io.to('room:admin').emit('DRIVER_LOCATION_UPDATE', payload);
-      // Customers whose order this driver is carrying see the rider move.
+      // Customers whose order this rider has taken see them move, from acceptance to handover.
       const active = (db.prepare('SELECT * FROM orders WHERE driver_id = ?').all(driverId) as any[])
-        .filter((o) => ['ready', 'picked_up'].includes(o.status));
+        .filter((o) => ['accepted', 'preparing', 'ready', 'picked_up'].includes(o.status));
       for (const o of active) {
         io.to(`room:customer_${o.customer_id}`).emit('DRIVER_LOCATION_UPDATE', { ...payload, orderId: o.id });
       }

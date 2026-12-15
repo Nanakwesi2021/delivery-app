@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { LiveLocationPicker } from './LiveLocationPicker';
 import {
   X,
   Search,
@@ -56,7 +57,13 @@ const POPULAR_ACCRA_AREAS = [
   }
 ];
 
+/** Live: real OpenStreetMap picker. Demo: the scripted investor picker below. */
 export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({ onClose }) => {
+  const { isDemo } = useApp();
+  return isDemo ? <DemoLocationSelector onClose={onClose} /> : <LiveLocationPicker onClose={onClose} />;
+};
+
+const DemoLocationSelector: React.FC<LocationSelectorModalProps> = ({ onClose }) => {
   const { customerProfile, updateCustomerProfile, isDemo } = useApp();
 
   const [searchQuery, setSearchQuery] = useState<string>('');
