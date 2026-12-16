@@ -16,6 +16,9 @@ import {
 
 interface LocationSelectorModalProps {
   onClose: () => void;
+  /** Live only: choose a pin for one order without changing the saved address. */
+  onPicked?: (p: { address: string; location: { lat: number; lng: number } }) => void;
+  initial?: { address?: string; location?: { lat: number; lng: number } | null };
 }
 
 const POPULAR_ACCRA_AREAS = [
@@ -58,9 +61,9 @@ const POPULAR_ACCRA_AREAS = [
 ];
 
 /** Live: real OpenStreetMap picker. Demo: the scripted investor picker below. */
-export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({ onClose }) => {
+export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({ onClose, onPicked, initial }) => {
   const { isDemo } = useApp();
-  return isDemo ? <DemoLocationSelector onClose={onClose} /> : <LiveLocationPicker onClose={onClose} />;
+  return isDemo ? <DemoLocationSelector onClose={onClose} /> : <LiveLocationPicker onClose={onClose} onPicked={onPicked} initial={initial} />;
 };
 
 const DemoLocationSelector: React.FC<LocationSelectorModalProps> = ({ onClose }) => {

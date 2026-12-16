@@ -397,6 +397,46 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
           </ol>
         </div>
 
+        {/* Receipt */}
+        <div className="apple-glass-card rounded-[22px] p-4 space-y-2 text-[13px]">
+          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">Receipt</h2>
+          {activeOrder.recipient && (
+            <p className="text-[#545454]">
+              For <strong className="text-black">{activeOrder.recipient.name}</strong> • the rider calls them
+            </p>
+          )}
+          {activeOrder.business && (
+            <p className="text-[#545454]">
+              Billed to <strong className="text-black">{activeOrder.business.companyName}</strong>
+              {activeOrder.business.tin ? ` • TIN ${activeOrder.business.tin}` : ''}
+            </p>
+          )}
+          <div className="flex justify-between text-[#6E6E73]">
+            <span>Items</span>
+            <span className="font-semibold text-black">GHS {activeOrder.subtotal.toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between text-[#6E6E73]">
+            <span>Delivery</span>
+            <span className="font-semibold text-black">{activeOrder.deliveryFee === 0 ? 'FREE' : `GHS ${activeOrder.deliveryFee.toFixed(2)}`}</span>
+          </div>
+          {activeOrder.discount > 0 && (
+            <div className="flex justify-between text-[#1F8A3B] font-semibold">
+              <span>Promo{activeOrder.promoCode ? ` (${activeOrder.promoCode})` : ''}</span>
+              <span>-GHS {activeOrder.discount.toFixed(2)}</span>
+            </div>
+          )}
+          {!!activeOrder.walletApplied && (
+            <div className="flex justify-between text-[#1F8A3B] font-semibold">
+              <span>FreshBite Cash</span>
+              <span>-GHS {activeOrder.walletApplied.toFixed(2)}</span>
+            </div>
+          )}
+          <div className="border-t border-black/[0.06] pt-2 flex justify-between font-extrabold text-black text-[15px]">
+            <span>{activeOrder.paymentMethod === 'cash' && activeOrder.total > 0 ? 'Pay the rider' : 'Total'}</span>
+            <span>GHS {activeOrder.total.toFixed(2)}</span>
+          </div>
+        </div>
+
         {canCancel && (
           <button
             type="button"

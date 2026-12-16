@@ -1,6 +1,8 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { db } from '../database/db';
+import { deleteAccountData, listContacts, listGroups, listNotifications, walletTransactions, getBusiness } from '../services/AccountService';
+import { SupportService } from '../services/SupportService';
 
 export class PrivacyController {
   static async getMyData(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -18,9 +20,20 @@ export class PrivacyController {
 
       const orders = db.prepare('SELECT * FROM orders WHERE customer_id = ?').all(req.user.id);
 
+      const isCustomer = req.user.role === 'customer';
       res.json({
         profile,
         orders,
+        ...(isCustomer
+          ? {
+              people: listContacts(req.user.id),
+              savedGroups: listGroups(req.user.id),
+              business: getBusiness(req.user.id),
+              wallet: walletTransactions(req.user.id),
+              inbox: listNotifications(req.user.id),
+              supportRequests: SupportService.listForUser(req.user.id)
+            }
+          : {}),
         exportedAt: new Date().toISOString(),
         notice: 'This is a copy of all personal data FreshBite holds about you, per Ghana Data Protection Act 2012 (Act 843).'
       });
@@ -44,6 +57,7 @@ export class PrivacyController {
 
       const userId = req.user.id;
 
+      deleteAccountData(userId);
       db.prepare('DELETE FROM customer_profiles WHERE user_id = ?').run(userId);
       db.prepare('DELETE FROM driver_profiles WHERE user_id = ?').run(userId);
       db.prepare('DELETE FROM vendor_profiles WHERE user_id = ?').run(userId);

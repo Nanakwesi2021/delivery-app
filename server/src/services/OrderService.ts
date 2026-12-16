@@ -4,6 +4,17 @@ import { DispatchService } from './DispatchService';
 import { PaymentService } from './PaymentService';
 import { priceOrder, OrderItemRequest } from './PricingService';
 import { io } from '../realtime';
+import { patchOrder, customerProfileRow } from '../database/db';
+import { normalizeGhanaPhone } from './AuthService';
+import {
+  addWalletEntry,
+  getBusiness,
+  getPreferences,
+  notifyOrderStatus,
+  refundWalletForOrder,
+  rewardReferrerIfDue,
+  walletBalance
+} from './AccountService';
 
 export const VALID_TRANSITIONS: Record<string, string[]> = {
   pending: ['accepted', 'cancelled'],
@@ -40,6 +51,26 @@ export interface CreateOrderInput {
   promoCode?: string;
   deliveryAddress: { street: string; city?: string; landmark?: string; lat?: number; lng?: number };
   specialInstructions?: string;
+  /** Pay part or all of the order from FreshBite Cash. */
+  useWalletCredit?: boolean;
+  /** Put the business profile on the receipt. */
+  billToBusiness?: boolean;
+  /** Someone else receives the food; the rider calls them. */
+  recipient?: { name: string; phone: string };
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Kitchen notes from the customer's saved allergies and cutlery choice. */
+function kitchenNotes(customerId: string, typed?: string): string {
+  const parts: string[] = [];
+  if (customerProfileRow(customerId)) {
+    const prefs = getPreferences(customerId);
+    if (prefs.dietaryNotes.trim()) parts.push(`ALLERGIES/DIET: ${prefs.dietaryNotes.trim()}`);
+    parts.push(prefs.cutleryPreference ? 'Include cutlery & napkins.' : 'No cutlery.');
+  }
+  if (typed?.trim()) parts.push(typed.trim());
+  return parts.join(' • ');
 }
 
 const toMs = (iso?: string | null) => (iso ? new Date(iso).getTime() : undefined);
@@ -60,6 +91,26 @@ export class OrderService {
     }
 
     const priced = priceOrder(input.items, input.promoCode);
+
+    let recipient: { name: string; phone: string } | null = null;
+    if (input.recipient) {
+      const phone = normalizeGhanaPhone(input.recipient.phone);
+      if (!phone) throw new OrderError("Enter a valid Ghana number for the person receiving the food.");
+      recipient = { name: input.recipient.name.trim(), phone };
+    }
+
+    let business: { companyName: string; tin: string } | null = null;
+    if (input.billToBusiness) {
+      const b = customerProfileRow(customer.id) ? getBusiness(customer.id) : null;
+      if (!b) throw new OrderError('Set up your business profile before billing an order to it.');
+      business = { companyName: b.companyName, tin: b.tin };
+    }
+
+    const walletApplied = input.useWalletCredit && customerProfileRow(customer.id)
+      ? round2(Math.min(walletBalance(customer.id), priced.total))
+      : 0;
+    const total = round2(priced.total - walletApplied);
+
     const orderId = `ord_${crypto.randomUUID()}`;
     const orderNumber = `FB-${crypto.randomInt(1000, 10000)}`;
 
@@ -90,21 +141,31 @@ export class OrderService {
       priced.deliveryFee,
       priced.tax,
       priced.discount,
-      priced.total,
+      total,
       input.paymentMethod,
-      'pending',
+      // Fully covered by FreshBite Cash: nothing left to collect.
+      total <= 0 ? 'paid' : 'pending',
       JSON.stringify({ city: 'Accra', ...input.deliveryAddress }),
-      input.specialInstructions || '',
+      kitchenNotes(customer.id, input.specialInstructions),
       JSON.stringify(itemPrepList),
       priced.promoCode || null
     );
+
+    patchOrder(orderId, {
+      wallet_applied: walletApplied,
+      recipient_json: recipient ? JSON.stringify(recipient) : null,
+      business_json: business ? JSON.stringify(business) : null
+    });
+    if (walletApplied > 0) {
+      addWalletEntry(customer.id, -walletApplied, 'order_payment', `Used on order ${orderNumber}`, orderId);
+    }
 
     const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as any;
 
     db.prepare(`
       INSERT INTO order_events (id, order_id, status, triggered_by, metadata_json)
       VALUES (?, ?, ?, ?, ?)
-    `).run(`evt_${crypto.randomUUID()}`, orderId, 'pending', customer.id, JSON.stringify({ total: priced.total }));
+    `).run(`evt_${crypto.randomUUID()}`, orderId, 'pending', customer.id, JSON.stringify({ total, walletApplied }));
 
     const order = this.getOrderById(orderId)!;
     this.broadcast(order, { newForKitchen: isReleasedToKitchen(row) });
@@ -154,6 +215,9 @@ export class OrderService {
       tax: row.tax,
       discount: row.discount,
       total: row.total,
+      walletApplied: Number(row.wallet_applied) || 0,
+      recipient: row.recipient_json ? JSON.parse(row.recipient_json) : null,
+      business: row.business_json ? JSON.parse(row.business_json) : null,
       promoCode: row.promo_code || undefined,
       paymentMethod: row.payment_method,
       paymentStatus: row.payment_status === 'paid' ? 'paid' : row.payment_status === 'failed' ? 'failed' : 'pending',
@@ -246,10 +310,21 @@ export class OrderService {
 
     if (newStatus === 'delivered') {
       PaymentService.settleDeliveryPayout(orderId);
+      rewardReferrerIfDue(row.customer_id);
+    }
+
+    let refundNote = '';
+    if (newStatus === 'cancelled') {
+      const refunded = refundWalletForOrder(row.customer_id, orderId, currentOrder.orderNumber);
+      if (refunded > 0) refundNote = `GHS ${refunded.toFixed(2)} FreshBite Cash is back in your wallet.`;
     }
 
     const updated = this.getOrderById(orderId)!;
     this.broadcast(updated);
+    // Customers cancelling themselves don't need telling.
+    if (!(newStatus === 'cancelled' && actor.role === 'customer')) {
+      notifyOrderStatus(updated, newStatus, refundNote);
+    }
     return updated;
   }
 

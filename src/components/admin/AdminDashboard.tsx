@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { API_BASE, api } from '../../services/api';
 import { AdminFleetMap } from './AdminFleetMap';
+import { AdminSupport } from './AdminSupport';
+import { AdminRiders } from './AdminRiders';
 import {
   LayoutDashboard,
   UtensilsCrossed,
@@ -41,7 +43,8 @@ import {
   Wifi,
   Zap,
   RefreshCw,
-  Sparkles
+  Sparkles,
+  LifeBuoy
 } from 'lucide-react';
 import { OrderStatus, Product } from '../../types';
 
@@ -62,7 +65,7 @@ export const AdminDashboard: React.FC = () => {
   } = useApp();
 
   const [activeNav, setActiveNav] = useState<
-    'operations' | 'menu' | 'drivers' | 'analytics' | 'customers' | 'settings'
+    'operations' | 'menu' | 'drivers' | 'analytics' | 'customers' | 'support' | 'settings'
   >('operations');
 
   // Menu CRUD State
@@ -241,6 +244,7 @@ export const AdminDashboard: React.FC = () => {
     { id: 'drivers', label: 'Drivers', icon: <Bike className="w-4 h-4" /> },
     { id: 'analytics', label: 'Analytics', icon: <TrendingUp className="w-4 h-4" /> },
     { id: 'customers', label: 'Customers', icon: <Users className="w-4 h-4" /> },
+    { id: 'support', label: 'Help requests', icon: <LifeBuoy className="w-4 h-4" /> },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> }
   ] as const;
 
@@ -763,7 +767,16 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {/* DRIVERS TAB */}
-        {activeNav === 'drivers' && (
+        {activeNav === 'support' &&
+          (isDemo ? (
+            <div className="flex-1 p-6 text-xs text-[#545454]">Customer help requests appear here when the app is connected to the live backend.</div>
+          ) : (
+            <AdminSupport />
+          ))}
+
+        {activeNav === 'drivers' && !isDemo && <AdminRiders />}
+
+        {activeNav === 'drivers' && isDemo && (
           <div className="flex-1 scroll-area p-4 md:p-6 space-y-4 no-scrollbar">
             <h3 className="text-base font-extrabold text-[#000000]">Dedicated Rider Fleet</h3>
             <div className="space-y-3">

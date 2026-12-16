@@ -28,6 +28,28 @@ import {
   StoreConfig
 } from '../services/api';
 import { connectRealtime } from '../services/realtime';
+import { accountApi, AccountOverview, captureInviteCode, InboxItem, Preferences, spendDemoWallet } from '../services/account';
+
+// An invite link (?ref=CODE) is remembered until sign-up.
+captureInviteCode();
+
+export interface OrderFor {
+  /** Shown at checkout, e.g. "Auntie Akos" or "🏢 Office lunch". */
+  label: string;
+  recipient?: { name: string; phone: string };
+  place?: { address: string; lat?: number; lng?: number };
+  note?: string;
+}
+
+const PREF_KEYS: (keyof Preferences)[] = [
+  'dietaryNotes',
+  'cutleryPreference',
+  'favoritePayment',
+  'marketingOptIn',
+  'orderUpdates',
+  'simpleMode',
+  'privacyCheckupAt'
+];
 
 /** Blank profile for live mode until the signed-in customer's details load. */
 const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
@@ -254,6 +276,11 @@ interface AppContextType {
     deliveryStreet: string;
     landmark?: string;
     specialInstructions?: string;
+    useWalletCredit?: boolean;
+    billToBusiness?: boolean;
+    recipient?: { name: string; phone: string };
+    /** Drop-off pin; defaults to the customer's saved pin. */
+    location?: { lat: number; lng: number };
   }) => Promise<Order>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
   toggleItemPrepChecklist: (orderId: string, itemIndex: number) => void;
@@ -292,6 +319,14 @@ interface AppContextType {
   upsertOrder: (order: Order) => void;
   refreshOrders: () => Promise<void>;
   cancelOrder: (orderId: string) => Promise<void>;
+  /** Who the next order is for (chosen from People or Saved groups). */
+  orderFor: OrderFor | null;
+  setOrderFor: (v: OrderFor | null) => void;
+  /** Account tab data: wallet balance, referral, business, counts. */
+  account: AccountOverview | null;
+  refreshAccount: () => Promise<void>;
+  inboxUnread: number;
+  setInboxUnread: (n: number) => void;
   notice: { text: string; tone: 'error' | 'info' } | null;
   showNotice: (text: string, tone?: 'error' | 'info') => void;
   clearNotice: () => void;
@@ -420,12 +455,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } catch {}
         return updated;
       });
-      const serverFields: { name?: string; email?: string; defaultAddress?: string } = {};
+      if (session?.role !== 'customer') return;
+      const serverFields: { name?: string; email?: string } = {};
       if (data.name !== undefined) serverFields.name = data.name;
       if (data.email !== undefined) serverFields.email = data.email;
-      if (data.defaultAddress !== undefined) serverFields.defaultAddress = data.defaultAddress;
-      if (Object.keys(serverFields).length && session?.role === 'customer') {
-        api.updateMe(serverFields).catch(reportError);
+      if (Object.keys(serverFields).length) api.updateMe(serverFields).catch(reportError);
+
+      const prefs: Partial<Preferences> = {};
+      for (const k of PREF_KEYS) if (data[k] !== undefined) (prefs as any)[k] = data[k];
+      if (Object.keys(prefs).length) accountApi.updatePreferences(prefs).catch(reportError);
+
+      if (data.savedAddresses !== undefined || data.defaultAddress !== undefined || data.defaultLocation !== undefined) {
+        const merged = { ...customerProfile, ...data };
+        accountApi
+          .savePlaces(
+            merged.savedAddresses.map(({ id, label, address, lat, lng }) => ({ id, label, address, lat, lng })),
+            merged.defaultAddress || '',
+            merged.defaultLocation ?? null
+          )
+          .catch(reportError);
       }
       return;
     }
@@ -631,8 +679,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
+  const [orderFor, setOrderFor] = useState<OrderFor | null>(null);
+  const [account, setAccount] = useState<AccountOverview | null>(null);
+  const [inboxUnread, setInboxUnread] = useState(0);
+
+  const refreshAccount = useCallback(async () => {
+    try {
+      const overview = await accountApi.overview();
+      setAccount(overview);
+      setInboxUnread(overview.unreadCount);
+      setCustomerProfileState((prev) => {
+        const next: CustomerProfile = {
+          ...prev,
+          ...overview.preferences,
+          // Live: the server's saved places win; demo keeps its own list.
+          ...(IS_LIVE
+            ? {
+                savedAddresses: overview.savedPlaces.map((p) => ({ ...p, isDefault: p.address === overview.defaultAddress })),
+                defaultAddress: overview.defaultAddress || prev.defaultAddress,
+                defaultLocation: overview.defaultLocation ?? prev.defaultLocation ?? null
+              }
+            : {})
+        };
+        if (IS_LIVE) {
+          try {
+            const { id: _i, name: _n, phone: _p, email: _e, ...prefs } = next;
+            localStorage.setItem(LIVE_PROFILE_KEY, JSON.stringify(prefs));
+          } catch {}
+          // A pin set on this device before the account kept pins: copy it up once.
+          if (!overview.defaultLocation && next.defaultLocation && next.defaultAddress) {
+            accountApi
+              .savePlaces(
+                next.savedAddresses.map(({ id, label, address, lat, lng }) => ({ id, label, address, lat, lng })),
+                next.defaultAddress,
+                next.defaultLocation
+              )
+              .catch(() => {});
+          }
+        }
+        return next;
+      });
+    } catch {
+      /* Account tab shows its own error state. */
+    }
+  }, []);
+
   const signOut = useCallback(() => {
     api.logout();
+    setAccount(null);
+    setInboxUnread(0);
     setSession(null);
     setAuthStatus(IS_LIVE ? 'signedOut' : 'signedIn');
     if (IS_LIVE) {
@@ -709,6 +804,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setDriverOffers((prev) => prev.filter((o) => o.orderId !== order.id));
         }
       });
+      socket.on('NOTIFICATION', (n: InboxItem) => {
+        setInboxUnread((u) => u + 1);
+        window.dispatchEvent(new CustomEvent('freshbite:notification', { detail: n }));
+        if (n.kind === 'wallet' || n.kind === 'referral') refreshAccount();
+        // Order progress already shows on the tracking screen.
+        if (n.kind !== 'order') showNotice(n.title, 'info');
+      });
+      socket.on('SUPPORT_TICKET', (t: unknown) => {
+        window.dispatchEvent(new CustomEvent('freshbite:support-ticket', { detail: t }));
+      });
       socket.on('NEW_ORDER_ALERT', () => {
         if (session.role === 'kitchen') setKitchenNewOrderAlert(true);
       });
@@ -746,6 +851,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       socket?.disconnect();
     };
   }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Account data (wallet, prefs, saved places, inbox count) for the customer app.
+  useEffect(() => {
+    if (IS_DEMO) {
+      refreshAccount();
+      return;
+    }
+    if (session?.role === 'customer') refreshAccount();
+  }, [session, refreshAccount]);
 
   // Riders share their position while online so the customer and ops can follow the ride.
   // The rider's own map uses every fix; the server gets one every few seconds (or on a big move).
@@ -1039,12 +1153,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPromoDiscount(0);
   };
 
-  const placeOrder = async (details: {
-    paymentMethod: 'momo' | 'card' | 'cash';
-    deliveryStreet: string;
-    landmark?: string;
-    specialInstructions?: string;
-  }): Promise<Order> => {
+  const placeOrder = async (details: Parameters<AppContextType['placeOrder']>[0]): Promise<Order> => {
     if (IS_LIVE) {
       // The server prices the order from its menu; we only send what was chosen.
       const order = await api.createOrder({
@@ -1062,14 +1171,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           city: 'Accra',
           landmark: details.landmark?.trim() || undefined,
           // The map pin is what the rider navigates to.
-          ...(customerProfile.defaultLocation ? { lat: customerProfile.defaultLocation.lat, lng: customerProfile.defaultLocation.lng } : {})
+          ...(details.location || customerProfile.defaultLocation
+            ? { lat: (details.location || customerProfile.defaultLocation)!.lat, lng: (details.location || customerProfile.defaultLocation)!.lng }
+            : {})
         },
-        specialInstructions: details.specialInstructions?.trim() || undefined
+        specialInstructions: details.specialInstructions?.trim() || undefined,
+        useWalletCredit: details.useWalletCredit || undefined,
+        billToBusiness: details.billToBusiness || undefined,
+        recipient: details.recipient
       });
+      if (details.useWalletCredit || details.billToBusiness) refreshAccount();
+      setOrderFor(null);
       upsertOrder(order);
       setActiveOrder(order);
       clearCart();
-      if (details.deliveryStreet.trim() && details.deliveryStreet.trim() !== customerProfile.defaultAddress) {
+      // Ordering to a group's or someone else's place shouldn't change the customer's own default.
+      if (!details.location && details.deliveryStreet.trim() && details.deliveryStreet.trim() !== customerProfile.defaultAddress) {
         updateCustomerProfile({ defaultAddress: details.deliveryStreet.trim() });
       }
       return order;
@@ -1084,9 +1201,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isCompleted: false
     }));
 
+    const orderNumber = `FB-${randomNum}`;
+    const walletApplied = details.useWalletCredit ? Math.min(account?.walletBalance || 0, grandTotal) : 0;
+    if (walletApplied > 0) {
+      await spendDemoWallet(walletApplied, orderNumber);
+      refreshAccount();
+    }
+
     const newOrder: Order = {
       id: `ord-${Date.now()}`,
-      orderNumber: `FB-${randomNum}`,
+      orderNumber,
+      walletApplied,
+      recipient: details.recipient || null,
+      business: details.billToBusiness && account?.business ? { companyName: account.business.companyName, tin: account.business.tin } : null,
       customerId: customerProfile.id,
       customerName: customerProfile.name,
       customerPhone: customerProfile.phone,
@@ -1102,9 +1229,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       subtotal: cartSubtotal,
       deliveryFee,
       discount: promoDiscount,
-      total: grandTotal,
+      total: Math.round((grandTotal - walletApplied) * 100) / 100,
       promoCode: appliedPromo || undefined,
-      specialInstructions: details.specialInstructions,
+      specialInstructions: [
+        customerProfile.dietaryNotes?.trim() ? `ALLERGIES/DIET: ${customerProfile.dietaryNotes.trim()}` : '',
+        customerProfile.cutleryPreference ? 'Include cutlery & napkins.' : 'No cutlery.',
+        details.specialInstructions?.trim() || ''
+      ]
+        .filter(Boolean)
+        .join(' • '),
       paymentMethod: details.paymentMethod,
       paymentStatus: details.paymentMethod === 'cash' ? 'pending' : 'paid',
       status: 'pending',
@@ -1116,6 +1249,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     saveOrders(updatedOrders);
     setActiveOrder(newOrder);
     clearCart();
+    setOrderFor(null);
 
     broadcastSync('NEW_ORDER_ALERT', { orderId: newOrder.id });
     setKitchenNewOrderAlert(true);
@@ -1389,6 +1523,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         upsertOrder,
         refreshOrders,
         cancelOrder,
+        orderFor,
+        setOrderFor,
+        account,
+        refreshAccount,
+        inboxUnread,
+        setInboxUnread,
         notice,
         showNotice,
         clearNotice

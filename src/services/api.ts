@@ -57,7 +57,7 @@ export function onUnauthorized(fn: Listener) {
   };
 }
 
-async function request<T>(path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}): Promise<T> {
+export async function request<T>(path: string, options: { method?: string; body?: unknown; auth?: boolean } = {}): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const token = getToken();
   if (options.auth !== false && token) headers.Authorization = `Bearer ${token}`;
@@ -157,6 +157,9 @@ export function mapOrder(o: any): Order {
     deliveryFee: Number(o.deliveryFee) || 0,
     discount: Number(o.discount) || 0,
     total: Number(o.total) || 0,
+    walletApplied: Number(o.walletApplied) || 0,
+    recipient: o.recipient || null,
+    business: o.business || null,
     promoCode: o.promoCode,
     specialInstructions: o.specialInstructions || undefined,
     paymentMethod: o.paymentMethod,
@@ -233,6 +236,8 @@ export interface StoreConfig {
   paymentsTestMode: boolean;
   promoCodes: string[];
   kitchen?: { name: string; address: string; lat: number; lng: number };
+  support?: { whatsapp: string | null; phone: string | null; email: string | null };
+  referral?: { friendGhs: number; referrerGhs: number };
 }
 
 export interface FleetDriver {
@@ -272,8 +277,14 @@ export const api = {
     return result;
   },
 
-  completePhoneSignup: async (data: { verificationToken: string; name: string; email?: string; defaultAddress?: string }) =>
-    session(await request<{ user: SessionUser; token: string }>('/auth/signup/phone', { method: 'POST', body: data, auth: false })),
+  completePhoneSignup: async (data: { verificationToken: string; name: string; email?: string; defaultAddress?: string; referralCode?: string }) =>
+    session(
+      await request<{ user: SessionUser; token: string; referral?: { applied: boolean; message?: string } }>('/auth/signup/phone', {
+        method: 'POST',
+        body: data,
+        auth: false
+      })
+    ),
 
   login: async (identifier: string, password: string) =>
     session(await request<{ user: SessionUser; token: string }>('/auth/login', { method: 'POST', body: { identifier, password }, auth: false })),
@@ -307,6 +318,9 @@ export const api = {
     promoCode?: string;
     deliveryAddress: { street: string; city?: string; landmark?: string; lat?: number; lng?: number };
     specialInstructions?: string;
+    useWalletCredit?: boolean;
+    billToBusiness?: boolean;
+    recipient?: { name: string; phone: string };
   }) => mapOrder(await request<any>('/orders', { method: 'POST', body: data })),
   cancelOrder: async (id: string) => mapOrder(await request<any>(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' })),
   updateOrderStatus: async (orderId: string, status: OrderStatus) =>

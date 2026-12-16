@@ -295,8 +295,11 @@ export const DriverApp: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="text-xs font-extrabold text-white">
-                  {driverActiveDelivery.customerName}
+                  {driverActiveDelivery.recipient ? driverActiveDelivery.recipient.name : driverActiveDelivery.customerName}
                 </h4>
+                {driverActiveDelivery.recipient && (
+                  <p className="text-[10px] text-white/60">Ordered by {driverActiveDelivery.customerName}</p>
+                )}
                 <p className="text-[11px] text-white/60">
                   {driverActiveDelivery.deliveryAddress.street}
                 </p>
@@ -708,9 +711,9 @@ export const DriverApp: React.FC = () => {
       {/* In-App Encrypted Call Modal */}
       {showInAppCall && driverActiveDelivery && (
         <InAppCallModal
-          recipientName={driverActiveDelivery.customerName}
-          recipientPhone={driverActiveDelivery.customerPhone}
-          recipientRole="Customer"
+          recipientName={driverActiveDelivery.recipient?.name || driverActiveDelivery.customerName}
+          recipientPhone={driverActiveDelivery.recipient?.phone || driverActiveDelivery.customerPhone}
+          recipientRole={driverActiveDelivery.recipient ? 'Recipient' : 'Customer'}
           onClose={() => setShowInAppCall(false)}
         />
       )}

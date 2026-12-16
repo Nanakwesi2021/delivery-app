@@ -10,24 +10,27 @@ const DELIVERY_RADIUS_KM = 12;
 
 interface Props {
   onClose: () => void;
+  /** Pick a pin for one order only (e.g. a group's place) instead of changing the customer's address. */
+  onPicked?: (p: { address: string; location: LatLng }) => void;
+  initial?: { address?: string; location?: LatLng | null };
 }
 
 /**
  * Live-mode address picker: drag an OpenStreetMap map under a fixed pin, use GPS,
  * or search. The pin is what the rider navigates to; the text helps them find the door.
  */
-export const LiveLocationPicker: React.FC<Props> = ({ onClose }) => {
+export const LiveLocationPicker: React.FC<Props> = ({ onClose, onPicked, initial }) => {
   const { customerProfile, updateCustomerProfile, storeConfig } = useApp();
   const kitchen = storeConfig?.kitchen || DEFAULT_KITCHEN;
 
-  const start: LatLng = customerProfile.defaultLocation && isLatLng(customerProfile.defaultLocation)
-    ? customerProfile.defaultLocation
-    : ACCRA_CENTER;
+  const startFrom = onPicked ? initial?.location : customerProfile.defaultLocation;
+  const start: LatLng = startFrom && isLatLng(startFrom) ? startFrom : ACCRA_CENTER;
   const [center, setCenter] = useState<LatLng>(start);
   const [place, setPlace] = useState<Place | null>(null);
   const [looking, setLooking] = useState(false);
-  const [details, setDetails] = useState<string>(customerProfile.defaultLocation ? customerProfile.defaultAddress : '');
-  const detailsEdited = useRef(!!customerProfile.defaultLocation);
+  const startDetails = onPicked ? initial?.address || '' : customerProfile.defaultLocation ? customerProfile.defaultAddress : '';
+  const [details, setDetails] = useState<string>(startDetails);
+  const detailsEdited = useRef(!!startDetails);
   const [flyTo, setFlyTo] = useState<(LatLng & { key: number; zoom?: number }) | null>(null);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +123,11 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose }) => {
   const confirm = () => {
     const address = details.trim() || [place?.title, place?.subtitle].filter(Boolean).join(', ') || 'Pinned location';
     const location = { lat: Math.round(center.lat * 1e6) / 1e6, lng: Math.round(center.lng * 1e6) / 1e6 };
+    if (onPicked) {
+      onPicked({ address, location });
+      onClose();
+      return;
+    }
     const saved = saveAs
       ? [
           ...customerProfile.savedAddresses
@@ -287,6 +295,7 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose }) => {
               />
             </label>
 
+            {!onPicked && (
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-bold text-[#6E6E73]">Save as</span>
               {['Home', 'Work', 'Other'].map((lbl) => (
@@ -303,6 +312,7 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose }) => {
                 </button>
               ))}
             </div>
+            )}
 
             {savedWithPins.length > 0 && (
               <div className="space-y-1.5 pt-1">

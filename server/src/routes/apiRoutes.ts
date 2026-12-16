@@ -14,6 +14,9 @@ import { getDeliveryFee, PROMO_CODES } from '../services/PricingService';
 import { io } from '../realtime';
 import { KITCHEN } from '../services/GeoService';
 import { DispatchService } from '../services/DispatchService';
+import { accountRouter } from './accountRoutes';
+import { supportContacts } from '../services/SupportService';
+import { referralAmounts } from '../services/AccountService';
 
 export const apiRouter = Router();
 
@@ -30,9 +33,14 @@ apiRouter.get('/config', (req, res) => {
     onlinePayments: PaystackService.isConfigured(),
     paymentsTestMode: PaystackService.isMockMode() || (process.env.PAYSTACK_SECRET_KEY || '').startsWith('sk_test_'),
     promoCodes: Object.keys(PROMO_CODES),
-    kitchen: KITCHEN
+    kitchen: KITCHEN,
+    support: supportContacts(),
+    referral: referralAmounts()
   });
 });
+
+// Customer account features (wallet, inbox, people, groups, business, referrals, help)
+apiRouter.use(accountRouter);
 
 // Kitchen open/closed switch
 apiRouter.post('/kitchen/status', requireAuth, requireRole('kitchen', 'admin'), validate(kitchenStatusSchema), (req, res) => {

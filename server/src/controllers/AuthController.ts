@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { AuthService, normalizeGhanaPhone, PHONE_EMAIL_DOMAIN } from '../services/AuthService';
 import { OtpService } from '../services/OtpService';
 import { AuthenticatedRequest } from '../middleware/auth';
+import { notify, redeemReferral } from '../services/AccountService';
 
 export class AuthController {
   static async signupCustomer(req: Request, res: Response): Promise<void> {
@@ -104,7 +105,21 @@ export class AuthController {
         email: req.body.email || undefined,
         defaultAddress: req.body.defaultAddress
       });
-      res.status(201).json(result);
+      let referral: { applied: boolean; message?: string } | undefined;
+      if (req.body.referralCode) {
+        try {
+          redeemReferral(result.user.id, req.body.referralCode);
+          referral = { applied: true };
+        } catch (err: any) {
+          referral = { applied: false, message: err?.message };
+        }
+      }
+      notify(result.user.id, {
+        kind: 'account',
+        title: 'Welcome to FreshBite',
+        body: 'Your account is ready. Save your address and allergies in Account so every order arrives right.'
+      });
+      res.status(201).json({ ...result, referral });
     } catch (err: any) {
       const message = err?.message?.includes('already exists') ? err.message : 'Could not create your account.';
       res.status(400).json({ error: message });

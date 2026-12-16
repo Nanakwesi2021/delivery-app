@@ -4,7 +4,7 @@ import { Phone, PhoneOff, Mic, MicOff, Volume2, VolumeX, ShieldCheck } from 'luc
 interface InAppCallModalProps {
   recipientName: string;
   recipientPhone: string;
-  recipientRole: 'Driver' | 'Customer' | 'Kitchen Hub';
+  recipientRole: 'Driver' | 'Customer' | 'Recipient' | 'Kitchen Hub';
   avatarUrl?: string;
   onClose: () => void;
 }

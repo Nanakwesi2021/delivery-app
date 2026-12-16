@@ -10,7 +10,7 @@ interface BottomNavProps {
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) => {
-  const { cartCount, activeOrder } = useApp();
+  const { cartCount, activeOrder, inboxUnread } = useApp();
 
   const tabs: { id: CustomerTab; label: string; icon: React.ReactNode; badge?: number | string }[] = [
     {
@@ -32,7 +32,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
     {
       id: 'profile',
       label: 'Account',
-      icon: <User className={`w-5 h-5 transition-transform ${activeTab === 'profile' ? 'scale-105' : ''}`} strokeWidth={activeTab === 'profile' ? 2.5 : 1.8} />
+      icon: <User className={`w-5 h-5 transition-transform ${activeTab === 'profile' ? 'scale-105' : ''}`} strokeWidth={activeTab === 'profile' ? 2.5 : 1.8} />,
+      badge: inboxUnread > 0 ? inboxUnread : undefined
     }
   ];
 
@@ -51,7 +52,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
               type="button"
               onClick={() => onChangeTab(tab.id)}
               aria-current={isActive ? 'page' : undefined}
-              aria-label={tab.badge ? `${tab.label}, order in progress` : tab.label}
+              aria-label={
+                tab.badge === undefined
+                  ? tab.label
+                  : typeof tab.badge === 'number'
+                    ? `${tab.label}, ${tab.badge} new message${tab.badge === 1 ? '' : 's'}`
+                    : `${tab.label}, order in progress`
+              }
               className={`flex-1 min-h-[48px] flex flex-col items-center justify-center py-1.5 px-1 rounded-full transition-all duration-200 relative apple-press ${
                 isActive
                   ? 'text-[#0B0B0C] bg-black/[0.06]'
@@ -60,9 +67,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
             >
               <div className="relative" aria-hidden>
                 {tab.icon}
-                {tab.badge && (
+                {typeof tab.badge === 'number' ? (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 bg-[#34C759] text-black text-[10px] font-black rounded-full ring-2 ring-white flex items-center justify-center">
+                    {tab.badge > 9 ? '9+' : tab.badge}
+                  </span>
+                ) : tab.badge ? (
                   <span className="absolute -top-1 -right-1.5 w-2 h-2 bg-[#34C759] rounded-full ring-2 ring-white animate-pulse" />
-                )}
+                ) : null}
               </div>
               <span
                 aria-hidden

@@ -20,8 +20,15 @@ export interface DatabaseStore {
   order_events: any[];
   driver_offers: any[];
   driver_payouts: any[];
+  wallet_transactions: any[];
+  notifications: any[];
+  contacts: any[];
+  saved_groups: any[];
+  support_tickets: any[];
   settings?: Record<string, any>;
 }
+
+export type CollectionName = 'wallet_transactions' | 'notifications' | 'contacts' | 'saved_groups' | 'support_tickets';
 
 let store: DatabaseStore = {
   users: [],
@@ -32,7 +39,12 @@ let store: DatabaseStore = {
   orders: [],
   order_events: [],
   driver_offers: [],
-  driver_payouts: []
+  driver_payouts: [],
+  wallet_transactions: [],
+  notifications: [],
+  contacts: [],
+  saved_groups: [],
+  support_tickets: []
 };
 
 // Load from disk if exists
@@ -63,6 +75,77 @@ export function getSetting<T>(key: string, fallback: T): T {
 export function setSetting(key: string, value: unknown) {
   store.settings = { ...(store.settings || {}), [key]: value };
   saveToDisk();
+}
+
+/** Plain record collections for account features. Same JSON file as the rest;
+ *  swap for real tables when the store moves to Postgres. */
+export const collections = {
+  list<T = any>(name: CollectionName, where: (row: T) => boolean = () => true): T[] {
+    return (store[name] as T[]).filter(where);
+  },
+  find<T = any>(name: CollectionName, where: (row: T) => boolean): T | undefined {
+    return (store[name] as T[]).find(where);
+  },
+  insert<T = any>(name: CollectionName, row: T): T {
+    (store[name] as T[]).push(row);
+    saveToDisk();
+    return row;
+  },
+  update<T extends { id: string } = any>(name: CollectionName, id: string, patch: Partial<T> & Record<string, unknown>): T | undefined {
+    const row = (store[name] as T[]).find((r) => r.id === id);
+    if (!row) return undefined;
+    Object.assign(row, patch);
+    saveToDisk();
+    return row;
+  },
+  remove<T = any>(name: CollectionName, where: (row: T) => boolean): number {
+    const before = store[name].length;
+    (store as any)[name] = (store[name] as T[]).filter((r) => !where(r));
+    const removed = before - store[name].length;
+    if (removed) saveToDisk();
+    return removed;
+  }
+};
+
+/** Direct access to profile rows for fields the SQL shim does not cover. */
+export function customerProfileRow(userId: string): any | undefined {
+  return store.customer_profiles.find((p) => p.user_id === userId);
+}
+
+export function patchCustomerProfile(userId: string, patch: Record<string, unknown>) {
+  const row = customerProfileRow(userId);
+  if (!row) return undefined;
+  Object.assign(row, patch);
+  saveToDisk();
+  return row;
+}
+
+export function patchUser(userId: string, patch: Record<string, unknown>) {
+  const row = store.users.find((u) => u.id === userId);
+  if (!row) return undefined;
+  Object.assign(row, patch);
+  saveToDisk();
+  return row;
+}
+
+export function patchOrder(orderId: string, patch: Record<string, unknown>) {
+  const row = store.orders.find((o) => o.id === orderId);
+  if (!row) return undefined;
+  Object.assign(row, patch);
+  saveToDisk();
+  return row;
+}
+
+export function allUsers(): any[] {
+  return store.users;
+}
+
+export function allCustomerProfiles(): any[] {
+  return store.customer_profiles;
+}
+
+export function driverProfileRow(userId: string): any | undefined {
+  return store.driver_profiles.find((p) => p.user_id === userId);
 }
 
 // Emulated SQL query helper for standard DB operations

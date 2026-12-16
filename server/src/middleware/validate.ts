@@ -63,7 +63,13 @@ export const createOrderSchema = z.object({
     lat: z.number().min(-90).max(90).optional(),
     lng: z.number().min(-180).max(180).optional()
   }),
-  specialInstructions: z.string().max(1000).optional()
+  specialInstructions: z.string().max(1000).optional(),
+  useWalletCredit: z.boolean().optional(),
+  billToBusiness: z.boolean().optional(),
+  recipient: z.object({
+    name: z.string().trim().min(1).max(80),
+    phone: z.string().min(9).max(16)
+  }).optional()
 });
 
 export const updateOrderStatusSchema = z.object({
@@ -98,7 +104,8 @@ export const phoneSignupSchema = z.object({
   verificationToken: z.string().min(10).max(2000),
   name: z.string().trim().min(2).max(100),
   email: z.string().email().max(150).optional().or(z.literal('')),
-  defaultAddress: z.string().max(500).optional()
+  defaultAddress: z.string().max(500).optional(),
+  referralCode: z.string().trim().max(20).optional()
 });
 
 export const profileUpdateSchema = z.object({
@@ -132,4 +139,90 @@ export const chargeMomoSchema = z.object({
   orderId: z.string().min(1),
   momoNumber: z.string().min(10).max(15),
   momoProvider: z.enum(['mtn', 'vod', 'tgo']).optional()
+});
+
+// ---- Account features ----
+
+const latLng = {
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional()
+};
+
+export const preferencesSchema = z.object({
+  dietaryNotes: z.string().max(300).optional(),
+  cutleryPreference: z.boolean().optional(),
+  favoritePayment: z.enum(['momo', 'card', 'cash']).optional(),
+  marketingOptIn: z.boolean().optional(),
+  orderUpdates: z.boolean().optional(),
+  simpleMode: z.boolean().optional(),
+  privacyCheckupAt: z.string().datetime().nullable().optional()
+});
+
+export const savedPlacesSchema = z.object({
+  places: z.array(z.object({
+    id: z.string().max(80).optional().default(''),
+    label: z.string().trim().min(1).max(40),
+    address: z.string().trim().min(3).max(300),
+    ...latLng
+  })).max(20),
+  defaultAddress: z.string().max(500).optional(),
+  defaultLocation: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullable().optional()
+});
+
+export const contactSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  phone: z.string().min(9).max(16),
+  relationship: z.string().max(40).optional()
+});
+
+export const contactUpdateSchema = contactSchema.partial();
+
+export const groupSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  emoji: z.string().max(8).optional(),
+  memberIds: z.array(z.string().max(80)).max(50).default([]),
+  place: z.object({
+    label: z.string().max(40).optional(),
+    address: z.string().trim().min(3).max(300),
+    ...latLng
+  }).nullable().optional(),
+  note: z.string().max(300).optional()
+});
+
+export const groupUpdateSchema = groupSchema.partial();
+
+export const businessSchema = z.object({
+  companyName: z.string().trim().min(2).max(120),
+  // GRA TIN (e.g. C0012345678) or a Ghana Card PIN (GHA-123456789-0).
+  tin: z.string().trim().regex(/^([A-Za-z][0-9A-Za-z]{10}|GHA-?[0-9]{9}-?[0-9])$/, 'Enter an 11-character GRA TIN or a Ghana Card PIN').or(z.literal('')),
+  workEmail: z.string().trim().email().max(150).or(z.literal('')),
+  billingAddress: z.string().trim().max(300).default('')
+});
+
+export const referralRedeemSchema = z.object({
+  code: z.string().trim().min(4).max(20)
+});
+
+export const notificationsReadSchema = z.object({
+  ids: z.array(z.string().max(80)).max(200).optional()
+});
+
+export const supportTicketSchema = z.object({
+  category: z.enum(['order', 'payment', 'safety', 'account', 'business', 'rider', 'other']),
+  subject: z.string().trim().min(3).max(120),
+  message: z.string().trim().min(5).max(2000),
+  orderId: z.string().max(80).optional()
+});
+
+export const supportMessageSchema = z.object({
+  body: z.string().trim().min(1).max(2000)
+});
+
+export const supportReplySchema = z.object({
+  body: z.string().trim().min(1).max(2000),
+  close: z.boolean().optional()
+});
+
+export const riderStatusSchema = z.object({
+  status: z.enum(['active', 'rejected', 'suspended'])
 });

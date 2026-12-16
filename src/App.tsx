@@ -50,7 +50,7 @@ const RoleLoading: React.FC<{ dark?: boolean }> = ({ dark }) => (
 );
 
 const MainAppContent: React.FC = () => {
-  const { role, isOnboarded, setActiveOrder, authStatus, session, signInPrompt, closeSignIn } = useApp();
+  const { role, isOnboarded, setActiveOrder, authStatus, session, signInPrompt, closeSignIn, customerProfile } = useApp();
   const [customerTab, setCustomerTab] = useState<CustomerTab>('home');
   const [activeSubView, setActiveSubView] = useState<'none' | 'cart' | 'tracking'>('none');
   // The scripted welcome flow is part of the investor demo; live customers browse first.
@@ -83,7 +83,7 @@ const MainAppContent: React.FC = () => {
       <DeviceFrame>
         {/* ROLE 1: PURE CUSTOMER APP */}
         {role === 'customer' && (
-          <div className="flex-1 flex flex-col overflow-hidden relative">
+          <div className={`flex-1 flex flex-col overflow-hidden relative ${customerProfile.simpleMode ? 'simple-mode' : ''}`}>
             {activeSubView === 'cart' && (
               <CartCheckoutView
                 onBack={() => setActiveSubView('none')}
@@ -112,7 +112,10 @@ const MainAppContent: React.FC = () => {
                   )}
                   {customerTab === 'profile' && (
                     <Suspense fallback={<RoleLoading />}>
-                      <ProfileScreen />
+                      <ProfileScreen
+                        onOpenOrder={handleSelectOrderFromHistory}
+                        onBrowseMenu={() => setCustomerTab('home')}
+                      />
                     </Suspense>
                   )}
                 </div>

@@ -19,8 +19,13 @@ import {
   Check,
   ChevronRight,
   Smartphone,
-  MapPin
+  MapPin,
+  Wallet,
+  Briefcase,
+  User as UserIcon,
+  X
 } from 'lucide-react';
+import { accountApi, normalizeGhanaPhone, formatGhanaPhone, Person } from '../../services/account';
 
 interface CartCheckoutViewProps {
   onBack: () => void;
@@ -45,19 +50,51 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
     authStatus,
     requestSignIn,
     storeConfig,
-    showNotice
+    showNotice,
+    account,
+    orderFor,
+    setOrderFor
   } = useApp();
 
   const onlinePayments = isDemo || storeConfig?.onlinePayments !== false;
   const kitchenClosed = !isDemo && storeConfig?.kitchenOpen === false;
-  const [paymentMethod, setPaymentMethod] = useState<'momo' | 'card' | 'cash'>(onlinePayments ? 'momo' : 'cash');
+  const [paymentMethod, setPaymentMethod] = useState<'momo' | 'card' | 'cash'>(
+    onlinePayments ? user.favoritePayment || 'momo' : 'cash'
+  );
   const [promoInput, setPromoInput] = useState<string>('');
   const [promoMessage, setPromoMessage] = useState<{ text: string; success: boolean } | null>(null);
   const [deliveryStreet, setDeliveryStreet] = useState<string>(
-    user.defaultAddress || (isDemo ? 'House 14, Oxford Street, Osu, Accra' : '')
+    orderFor?.place?.address || user.defaultAddress || (isDemo ? 'House 14, Oxford Street, Osu, Accra' : '')
   );
   const [landmark, setLandmark] = useState<string>(isDemo ? 'Opposite Danquah Circle, blue gate' : '');
-  const [specialInstructions, setSpecialInstructions] = useState<string>('');
+  const [specialInstructions, setSpecialInstructions] = useState<string>(orderFor?.note || '');
+
+  // FreshBite Cash, business billing and who receives the food.
+  const walletBalance = account?.walletBalance || 0;
+  const [useWallet, setUseWallet] = useState(false);
+  const walletUse = useWallet ? Math.min(walletBalance, grandTotal) : 0;
+  const payable = Math.round((grandTotal - walletUse) * 100) / 100;
+  const [billToBusiness, setBillToBusiness] = useState(false);
+  const [recipient, setRecipient] = useState<{ name: string; phone: string } | null>(orderFor?.recipient || null);
+  const [recipientMode, setRecipientMode] = useState<'me' | 'person' | 'new'>(orderFor?.recipient ? 'person' : 'me');
+  const [people, setPeople] = useState<Person[] | null>(null);
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const signedIn = isDemo || authStatus === 'signedIn';
+  useEffect(() => {
+    if (signedIn && recipientMode !== 'me' && people === null) {
+      accountApi.people().then(setPeople).catch(() => setPeople([]));
+    }
+  }, [signedIn, recipientMode, people]);
+  useEffect(() => {
+    if (recipientMode === 'new') {
+      const phone = normalizeGhanaPhone(newPhone);
+      setRecipient(newName.trim() && phone ? { name: newName.trim(), phone } : null);
+    } else if (recipientMode === 'me') {
+      setRecipient(null);
+    }
+  }, [recipientMode, newName, newPhone]);
+  const recipientMissing = recipientMode !== 'me' && !recipient;
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [momoUssdPrompt, setMomoUssdPrompt] = useState<boolean>(false);
 
@@ -70,11 +107,17 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
   };
 
   // Live: the rider navigates to a map pin, so one is required.
-  const pin = !isDemo ? user.defaultLocation : null;
+  // A saved group's pinned place wins over the customer's default.
+  // A group's place gets its own pin for this order; the customer's saved address is left alone.
+  const orderPlace = orderFor?.place || null;
+  const [placePin, setPlacePin] = useState<{ lat: number; lng: number } | null>(
+    orderPlace?.lat !== undefined && orderPlace.lng !== undefined ? { lat: orderPlace.lat, lng: orderPlace.lng } : null
+  );
+  const pin = !isDemo ? (orderPlace ? placePin : user.defaultLocation) : null;
   const [pickerOpen, setPickerOpen] = useState(false);
   useEffect(() => {
-    if (!isDemo && user.defaultAddress) setDeliveryStreet(user.defaultAddress);
-  }, [isDemo, user.defaultAddress]);
+    if (!isDemo && user.defaultAddress && !orderPlace) setDeliveryStreet(user.defaultAddress);
+  }, [isDemo, user.defaultAddress]); // eslint-disable-line react-hooks/exhaustive-deps
   const kitchen = storeConfig?.kitchen || DEFAULT_KITCHEN;
   const pinMarkers = useMemo<MapMarker[]>(
     () =>
@@ -99,6 +142,11 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
       else document.getElementById('checkout-street')?.focus();
       return;
     }
+    if (recipientMissing) {
+      setShowAddressError(true);
+      document.getElementById('checkout-recipient')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
 
     if (!isDemo) {
       if (authStatus !== 'signedIn') {
@@ -113,7 +161,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
       return;
     }
 
-    if (paymentMethod === 'momo') {
+    if (paymentMethod === 'momo' && payable > 0) {
       setMomoUssdPrompt(true);
       return;
     }
@@ -126,9 +174,19 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
     setIsSubmitting(true);
     let orderId: string | null = null;
     try {
-      const order = await placeOrder({ paymentMethod, deliveryStreet, landmark, specialInstructions });
+      const order = await placeOrder({
+        paymentMethod,
+        deliveryStreet,
+        landmark,
+        specialInstructions,
+        useWalletCredit: useWallet && walletUse > 0,
+        billToBusiness,
+        recipient: recipient || undefined,
+        location: (!isDemo && orderPlace && placePin) || undefined
+      });
       orderId = order.id;
-      if (paymentMethod === 'cash') {
+      // Cash, or fully covered by FreshBite Cash: nothing to pay online.
+      if (paymentMethod === 'cash' || order.total <= 0 || order.paymentStatus === 'paid') {
         setIsSubmitting(false);
         onOrderCompleted();
         return;
@@ -149,7 +207,11 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
         paymentMethod,
         deliveryStreet,
         landmark,
-        specialInstructions
+        specialInstructions,
+        useWalletCredit: useWallet && walletUse > 0,
+        billToBusiness,
+        recipient: recipient || undefined,
+        location: (!isDemo && orderPlace && placePin) || undefined
       });
       setIsSubmitting(false);
       setMomoUssdPrompt(false);
@@ -269,6 +331,119 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             ))}
           </div>
         </div>
+
+        {orderFor && (
+          <div className="rounded-[20px] bg-black text-white p-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">Ordering for</p>
+              <p className="text-sm font-extrabold truncate">{orderFor.label}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setOrderFor(null);
+                setRecipientMode('me');
+                if (orderFor.place) {
+                  setDeliveryStreet(user.defaultAddress || '');
+                  setPlacePin(null);
+                }
+              }}
+              aria-label="Stop ordering for them"
+              className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden />
+            </button>
+          </div>
+        )}
+
+        {signedIn && (
+          <div id="checkout-recipient" className="apple-glass-card rounded-[20px] p-3.5 space-y-2.5">
+            <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">Who's it for?</h2>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Who receives the order">
+              {([
+                ['me', 'Me'],
+                ['person', 'Saved person'],
+                ['new', 'Someone new']
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={recipientMode === id}
+                  onClick={() => {
+                    setRecipientMode(id);
+                    if (id !== 'person') setRecipient(null);
+                  }}
+                  className={`min-h-[44px] rounded-[12px] text-[13px] font-bold border ${
+                    recipientMode === id ? 'bg-black text-white border-black' : 'bg-black/[0.02] text-black border-black/[0.06]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {recipientMode === 'person' && (
+              people === null ? (
+                <p className="text-xs text-[#6E6E73]">Loading your People…</p>
+              ) : people.length === 0 && !recipient ? (
+                <p className="text-xs text-[#6E6E73]">No saved people yet. Add them in Account › People, or choose “Someone new”.</p>
+              ) : (
+                <select
+                  aria-label="Choose a person"
+                  value={recipient?.phone || ''}
+                  onChange={(e) => {
+                    const p = people.find((x) => x.phone === e.target.value);
+                    setRecipient(p ? { name: p.name, phone: p.phone } : null);
+                  }}
+                  className="w-full text-sm font-semibold px-3 py-2.5 rounded-[12px] bg-black/[0.03] border border-black/[0.04] text-black focus:outline-none"
+                >
+                  <option value="">Choose a person</option>
+                  {recipient && !people.some((p) => p.phone === recipient.phone) && (
+                    <option value={recipient.phone}>{recipient.name}</option>
+                  )}
+                  {people.map((p) => (
+                    <option key={p.id} value={p.phone}>
+                      {p.name} • {formatGhanaPhone(p.phone)}
+                    </option>
+                  ))}
+                </select>
+              )
+            )}
+            {recipientMode === 'new' && (
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  aria-label="Their name"
+                  placeholder="Their name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  className="w-full min-w-0 text-sm font-semibold px-3 py-2.5 rounded-[12px] bg-black/[0.03] border border-black/[0.04] text-black focus:outline-none focus:bg-white"
+                />
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  aria-label="Their phone"
+                  placeholder="024 123 4567"
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(e.target.value)}
+                  className="w-full min-w-0 text-sm font-semibold px-3 py-2.5 rounded-[12px] bg-black/[0.03] border border-black/[0.04] text-black focus:outline-none focus:bg-white"
+                />
+              </div>
+            )}
+            {recipient ? (
+              <p className="text-xs text-[#545454] flex items-center gap-1.5">
+                <UserIcon className="w-3.5 h-3.5" aria-hidden /> The rider will call {recipient.name} on {formatGhanaPhone(recipient.phone)}.
+              </p>
+            ) : (
+              showAddressError &&
+              recipientMissing && (
+                <p role="alert" className="text-xs font-semibold text-red-600">
+                  Choose who's receiving the food, or pick “Me”.
+                </p>
+              )
+            )}
+          </div>
+        )}
 
         {/* 2. DELIVERY LOCATION & LANDMARK */}
         <div className="apple-glass-card rounded-[20px] p-3.5 space-y-2.5">
@@ -503,6 +678,39 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
           </div>
         </div>
 
+        {signedIn && (walletBalance > 0 || account?.business) && (
+          <div className="apple-glass-card rounded-[20px] p-1.5 divide-y divide-black/[0.04]">
+            {walletBalance > 0 && (
+              <label className="flex items-center justify-between gap-3 p-2.5 cursor-pointer">
+                <span className="flex items-center gap-3">
+                  <span className="w-8 h-8 rounded-full bg-black/[0.04] flex items-center justify-center">
+                    <Wallet className="w-4 h-4 text-black" aria-hidden />
+                  </span>
+                  <span>
+                    <span className="block text-[13px] font-bold text-black">Use FreshBite Cash</span>
+                    <span className="block text-[11px] text-[#6E6E73]">GHS {walletBalance.toFixed(2)} available</span>
+                  </span>
+                </span>
+                <input type="checkbox" className="w-5 h-5 accent-black" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />
+              </label>
+            )}
+            {account?.business && (
+              <label className="flex items-center justify-between gap-3 p-2.5 cursor-pointer">
+                <span className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-full bg-black/[0.04] flex items-center justify-center shrink-0">
+                    <Briefcase className="w-4 h-4 text-black" aria-hidden />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-bold text-black">Bill to business</span>
+                    <span className="block text-[11px] text-[#6E6E73] truncate">{account.business.companyName} on the receipt</span>
+                  </span>
+                </span>
+                <input type="checkbox" className="w-5 h-5 accent-black" checked={billToBusiness} onChange={(e) => setBillToBusiness(e.target.checked)} />
+              </label>
+            )}
+          </div>
+        )}
+
         {/* 5. SUMMARY RECEIPT */}
         <div className="apple-glass-card rounded-[20px] p-3.5 space-y-2 text-[13px]">
           <div className="flex justify-between text-[#6E6E73]">
@@ -521,9 +729,15 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
               <span>-GHS {promoDiscount.toFixed(2)}</span>
             </div>
           )}
+          {walletUse > 0 && (
+            <div className="flex justify-between text-[#1F8A3B] font-semibold">
+              <span>FreshBite Cash</span>
+              <span>-GHS {walletUse.toFixed(2)}</span>
+            </div>
+          )}
           <div className="border-t border-black/[0.05] pt-2 flex justify-between text-base font-extrabold text-[#0B0B0C]">
             <span>Total Payable</span>
-            <span>GHS {grandTotal.toFixed(2)}</span>
+            <span>GHS {payable.toFixed(2)}</span>
           </div>
         </div>
       </div>
@@ -558,7 +772,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             </span>
           </div>
           <div className="flex items-center gap-1 font-mono">
-            <span>GHS {grandTotal.toFixed(2)}</span>
+            <span>GHS {payable.toFixed(2)}</span>
             <ChevronRight className="w-4 h-4" />
           </div>
         </button>
@@ -579,7 +793,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
               <h2 id="momo-title" className="text-base font-extrabold text-[#0B0B0C]">Approve MTN MoMo USSD</h2>
               <p className="text-xs text-[#6E6E73] mt-1">
                 Prompt sent to <strong>{user.phone || '024 123 4567'}</strong> for{' '}
-                <strong>GHS {grandTotal.toFixed(2)}</strong>.
+                <strong>GHS {payable.toFixed(2)}</strong>.
               </p>
             </div>
 
@@ -609,7 +823,20 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
           </div>
         </div>
       )}
-      {pickerOpen && <LocationSelectorModal onClose={() => setPickerOpen(false)} />}
+      {pickerOpen && (
+        <LocationSelectorModal
+          onClose={() => setPickerOpen(false)}
+          {...(orderPlace
+            ? {
+                initial: { address: deliveryStreet, location: placePin },
+                onPicked: ({ address, location }) => {
+                  setPlacePin(location);
+                  setDeliveryStreet(address);
+                }
+              }
+            : {})}
+        />
+      )}
     </div>
   );
 };

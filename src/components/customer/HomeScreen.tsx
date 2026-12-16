@@ -22,7 +22,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracki
     isDemo,
     menuStatus,
     reloadMenu,
-    storeConfig
+    storeConfig,
+    orderFor,
+    setOrderFor
   } = useApp();
 
   // Demo uses the fixed design categories; live builds them from whatever the kitchen sells.
@@ -161,6 +163,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracki
 
       {/* Scrollable Food Menu Items List */}
       <div className="flex-1 scroll-area px-4 pb-4 space-y-3 no-scrollbar">
+        {orderFor && (
+          <div role="status" className="flex items-center justify-between gap-3 rounded-[18px] bg-black text-white px-4 py-3">
+            <span className="min-w-0">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-white/60">Ordering for</span>
+              <span className="block text-sm font-extrabold truncate">{orderFor.label}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setOrderFor(null)}
+              className="px-3 min-h-[36px] rounded-full bg-white/15 text-xs font-bold shrink-0"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
         {kitchenClosed && (
           <div role="status" className="flex items-start gap-3 rounded-[18px] bg-[#1C1C1E] text-white p-4">
             <Moon className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />

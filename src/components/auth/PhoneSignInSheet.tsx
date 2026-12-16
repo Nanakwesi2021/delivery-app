@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Loader2, ShieldCheck, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { api, ApiError } from '../../services/api';
+import { clearInviteCode, pendingInviteCode } from '../../services/account';
 
 type Step = 'phone' | 'code' | 'profile';
 
@@ -15,13 +16,14 @@ const RESEND_SECONDS = 30;
 
 /** Customer sign-in: phone number -> 6-digit SMS code -> (new customers) name. */
 export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, reason }) => {
-  const { completeSignIn, customerProfile } = useApp();
+  const { completeSignIn, customerProfile, showNotice } = useApp();
   const [step, setStep] = useState<Step>('phone');
   const [phone, setPhone] = useState('');
   const [normalizedPhone, setNormalizedPhone] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [inviteCode, setInviteCode] = useState(() => pendingInviteCode() || '');
   const [verificationToken, setVerificationToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,13 +86,20 @@ export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, rea
 
   const finishProfile = () =>
     run(async () => {
-      const res = await api.completePhoneSignup({
+      const res: Awaited<ReturnType<typeof api.completePhoneSignup>> & { referral?: { applied: boolean; message?: string } } = await api.completePhoneSignup({
         verificationToken,
         name: name.trim(),
         email: email.trim() || undefined,
-        defaultAddress: customerProfile.defaultAddress || undefined
+        defaultAddress: customerProfile.defaultAddress || undefined,
+        referralCode: inviteCode.trim() || undefined
       });
+      clearInviteCode();
       await completeSignIn(res);
+      if (res.referral && !res.referral.applied && res.referral.message) {
+        showNotice(`Account created. Invite code not applied: ${res.referral.message}`, 'info');
+      } else if (res.referral?.applied) {
+        showNotice('Invite code applied. Your welcome credit is in your wallet.', 'info');
+      }
       onClose();
     });
 
@@ -281,6 +290,18 @@ export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, rea
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 className="w-full px-3 py-3 rounded-[12px] bg-[#F6F6F6] border border-[#E8E8E8] text-base font-semibold focus:outline-none focus:border-black"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold uppercase text-[#545454]">Invite code (optional)</span>
+              <input
+                type="text"
+                autoCapitalize="characters"
+                autoComplete="off"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20))}
+                placeholder="From a friend"
+                className="w-full px-3 py-3 rounded-[12px] bg-[#F6F6F6] border border-[#E8E8E8] text-base font-semibold font-mono tracking-wider focus:outline-none focus:border-black"
               />
             </label>
             {error && (

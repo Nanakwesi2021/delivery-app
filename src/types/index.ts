@@ -80,6 +80,12 @@ export interface Order {
   deliveryFee: number;
   discount: number;
   total: number;
+  /** FreshBite Cash used on this order (already taken off total). */
+  walletApplied?: number;
+  /** Someone else receiving the food. */
+  recipient?: { name: string; phone: string } | null;
+  /** Business billed on the receipt. */
+  business?: { companyName: string; tin: string } | null;
   promoCode?: string;
   specialInstructions?: string;
   paymentMethod: 'momo' | 'card' | 'cash';
@@ -147,6 +153,14 @@ export interface CustomerProfile {
   favoritePayment: 'momo' | 'card' | 'cash';
   cutleryPreference: boolean;
   dietaryNotes: string;
+  /** Promotions in the inbox. */
+  marketingOptIn?: boolean;
+  /** Inbox entries for order progress. */
+  orderUpdates?: boolean;
+  /** Larger text and controls across the customer app. */
+  simpleMode?: boolean;
+  /** When the privacy checkup was last completed (ISO). */
+  privacyCheckupAt?: string | null;
 }
 
 // 2. Kitchen / Vendor Persona (Chef Kwaku)

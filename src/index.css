@@ -289,3 +289,22 @@
 .fb-me-pulse { position: absolute; inset: -6px; border-radius: 9999px; background: rgba(6,193,103,0.25); animation: fb-pulse 2s ease-out infinite; }
 @keyframes fb-pulse { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fb-me-pulse { animation: none; } }
+
+/* ---------- Simple mode (Account › Simple mode) ---------- */
+/* Everything in the customer app gets bigger (text, buttons, tap targets),
+   and pale grey text gets darker so it is easier to read. */
+.simple-mode { zoom: 1.15; }
+.simple-mode [class*="text-[#8E8E93]"],
+.simple-mode [class*="text-[#AEAEB2]"],
+.simple-mode [class*="text-[#ABABAB]"] { color: #48484A; }
+.simple-mode [class*="text-[#6E6E73]"],
+.simple-mode [class*="text-[#545454]"] { color: #2C2C2E; }
+.simple-mode [class*="text-[9px]"],
+.simple-mode [class*="text-[10px]"] { font-size: 11px; }
+
+/* Account screens size themselves to the app column, not the window. */
+.acct-page { container-type: inline-size; }
+@container (min-width: 600px) {
+  .acct-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .acct-promos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
