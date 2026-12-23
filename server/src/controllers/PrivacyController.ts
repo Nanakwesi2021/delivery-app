@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { db } from '../database/db';
+import { anonymiseOrders, driverEarnings, many, one, run, tx } from '../database/db';
+import { disconnectUser } from '../realtime';
 import { deleteAccountData, listContacts, listGroups, listNotifications, walletTransactions, getBusiness } from '../services/AccountService';
 import { SupportService } from '../services/SupportService';
 
@@ -12,13 +13,13 @@ export class PrivacyController {
         return;
       }
 
-      const profile = (await import('../services/AuthService')).AuthService.getUserProfile(req.user.id);
+      const profile = await (await import('../services/AuthService')).AuthService.getUserProfile(req.user.id);
       if (!profile) {
         res.status(404).json({ error: 'User not found.' });
         return;
       }
 
-      const orders = db.prepare('SELECT * FROM orders WHERE customer_id = ?').all(req.user.id);
+      const orders = await many('SELECT * FROM orders WHERE customer_id = $1 ORDER BY created_at DESC', [req.user.id]);
 
       const isCustomer = req.user.role === 'customer';
       res.json({
@@ -26,12 +27,12 @@ export class PrivacyController {
         orders,
         ...(isCustomer
           ? {
-              people: listContacts(req.user.id),
-              savedGroups: listGroups(req.user.id),
-              business: getBusiness(req.user.id),
-              wallet: walletTransactions(req.user.id),
-              inbox: listNotifications(req.user.id),
-              supportRequests: SupportService.listForUser(req.user.id)
+              people: await listContacts(req.user.id),
+              savedGroups: await listGroups(req.user.id),
+              business: await getBusiness(req.user.id),
+              wallet: await walletTransactions(req.user.id),
+              inbox: await listNotifications(req.user.id),
+              supportRequests: await SupportService.listForUser(req.user.id)
             }
           : {}),
         exportedAt: new Date().toISOString(),
@@ -56,12 +57,29 @@ export class PrivacyController {
       }
 
       const userId = req.user.id;
-
-      deleteAccountData(userId);
-      db.prepare('DELETE FROM customer_profiles WHERE user_id = ?').run(userId);
-      db.prepare('DELETE FROM driver_profiles WHERE user_id = ?').run(userId);
-      db.prepare('DELETE FROM vendor_profiles WHERE user_id = ?').run(userId);
-      db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+      if (req.user.role === 'admin' || req.user.role === 'kitchen') {
+        res.status(403).json({ error: 'Staff accounts are closed by FreshBite operations.' });
+        return;
+      }
+      const role = req.user.role;
+      const column = role === 'driver' ? 'driver_id' : 'customer_id';
+      const refusal = await tx(async (): Promise<string | null> => {
+        if (await one(`SELECT id FROM orders WHERE ${column} = $1 AND status NOT IN ('delivered', 'cancelled') LIMIT 1`, [userId])) {
+          return 'You have an order in progress. You can delete your account once it is delivered or cancelled.';
+        }
+        if (role === 'driver' && (await driverEarnings(userId)).owed > 0) {
+          return 'You still have earnings to be paid. Ask operations to settle them first.';
+        }
+        if (role === 'customer') await anonymiseOrders(userId);
+        await deleteAccountData(userId);
+        await run('DELETE FROM users WHERE id = $1', [userId]); // takes the profile with it
+        disconnectUser(userId);
+        return null;
+      });
+      if (refusal) {
+        res.status(409).json({ error: refusal });
+        return;
+      }
 
       res.json({
         success: true,

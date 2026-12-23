@@ -101,6 +101,7 @@ export function mapProduct(p: any): Product {
     description: p.description || '',
     price: Number(p.basePrice ?? p.price ?? 0),
     category: p.category,
+    calories: p.calories,
     imageUrl: p.imageUrl,
     rating: Number(p.rating) || 4.8,
     orderCount: Number(p.orderCount) || 0,
@@ -160,6 +161,7 @@ export function mapOrder(o: any): Order {
     walletApplied: Number(o.walletApplied) || 0,
     recipient: o.recipient || null,
     business: o.business || null,
+    refund: o.refund || null,
     promoCode: o.promoCode,
     specialInstructions: o.specialInstructions || undefined,
     paymentMethod: o.paymentMethod,
@@ -218,6 +220,7 @@ function toMenuItem(p: Partial<Product>) {
     category: p.category,
     description: p.description || '',
     basePrice: Number(p.price) || 0,
+    calories: p.calories,
     imageUrl: p.imageUrl,
     isAvailable: p.isAvailable !== false,
     sizes: (p.sizes || []).map((s, i) => ({ id: s.id || `s${i + 1}`, name: s.name, priceModifier: s.priceDelta })),
@@ -235,6 +238,7 @@ export interface StoreConfig {
   onlinePayments: boolean;
   paymentsTestMode: boolean;
   promoCodes: string[];
+  maxDeliveryKm?: number;
   kitchen?: { name: string; address: string; lat: number; lng: number };
   support?: { whatsapp: string | null; phone: string | null; email: string | null };
   referral?: { friendGhs: number; referrerGhs: number };
@@ -249,6 +253,39 @@ export interface FleetDriver {
   lng: number | null;
   locationUpdatedAt: number | null;
   activeOrder: { id: string; orderNumber: string; status: string } | null;
+}
+
+export interface AdminAnalytics {
+  delivered: number;
+  cancelled: number;
+  revenue: number;
+  averageOrder: number;
+  averageMinutes: number | null;
+  topItems: { name: string; sold: number }[];
+  paymentShare: { momo: number; card: number; cash: number };
+}
+
+export interface AdminCustomers {
+  total: number;
+  customers: { id: string; name: string; phone: string; orders: number; spent: number; lastOrderAt: string | null }[];
+}
+
+export interface AdminSettings {
+  deliveryFeeGhs: number;
+  maxDeliveryKm: number;
+  payments: 'live' | 'test' | 'mock' | 'off';
+  sms: 'on' | 'log' | 'off';
+  storage: { ok: boolean; engine: 'postgres' | 'embedded' | null; sizeMb: number; responseMs: number };
+}
+
+export interface RiderStatus {
+  isOnline: boolean;
+  todayEarnings: number;
+  owedGhs: number;
+  cashHeldGhs: number;
+  momoNumber: string;
+  licenseNumber: string;
+  completedDeliveries: number;
 }
 
 export type VerifyOtpResult =
@@ -289,11 +326,8 @@ export const api = {
   login: async (identifier: string, password: string) =>
     session(await request<{ user: SessionUser; token: string }>('/auth/login', { method: 'POST', body: { identifier, password }, auth: false })),
 
-  signupCustomer: async (data: any) =>
-    session(await request<{ user: SessionUser; token: string }>('/auth/signup/customer', { method: 'POST', body: data, auth: false })),
-
-  /** Driver applications are reviewed before the account can sign in, so no session is stored. */
-  signupDriver: (data: any) => request<{ user: SessionUser }>('/auth/signup/driver', { method: 'POST', body: data, auth: false }),
+  /** Sent as the signed-in customer. The rider account is separate and reviewed before it can sign in. */
+  signupDriver: (data: any) => request<{ user: SessionUser }>('/auth/signup/driver', { method: 'POST', body: data }),
 
   getMe: () => request<any>('/auth/me'),
   updateMe: (data: { name?: string; email?: string; defaultAddress?: string }) => request<any>('/auth/me', { method: 'PATCH', body: data }),
@@ -321,6 +355,7 @@ export const api = {
     useWalletCredit?: boolean;
     billToBusiness?: boolean;
     recipient?: { name: string; phone: string };
+    clientRequestId?: string;
   }) => mapOrder(await request<any>('/orders', { method: 'POST', body: data })),
   cancelOrder: async (id: string) => mapOrder(await request<any>(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' })),
   updateOrderStatus: async (orderId: string, status: OrderStatus) =>
@@ -330,10 +365,8 @@ export const api = {
 
   // --- Drivers ---
   getMyOffers: async () => (await request<any[]>('/drivers/me/offers')).map(mapOffer),
-  getDriverStatus: () =>
-    request<{ isOnline: boolean; todayEarnings: number; completedDeliveries: number; rating: number; vehicleType: string; vehiclePlate: string }>(
-      '/drivers/me/status'
-    ),
+  getDriverStatus: () => request<RiderStatus>('/drivers/me/status'),
+  setPayoutNumber: (momoNumber: string) => request<{ momoNumber: string }>('/drivers/me/payout-number', { method: 'PUT', body: { momoNumber } }),
   setDriverOnline: (isOnline: boolean) => request<{ isOnline: boolean }>('/drivers/online', { method: 'POST', body: { isOnline } }),
   acceptOffer: async (offerId: string) => mapOrder(await request<any>('/drivers/offers/accept', { method: 'POST', body: { offerId } })),
   declineOffer: (offerId: string) => request<{ success: boolean }>('/drivers/offers/decline', { method: 'POST', body: { offerId } }),
@@ -352,6 +385,14 @@ export const api = {
   deleteMyAccount: () => request<any>('/privacy/delete-account', { method: 'POST', body: { confirmation: 'DELETE MY ACCOUNT' } }),
 
   // --- Admin ---
+  getAnalytics: () => request<AdminAnalytics>('/admin/analytics'),
+  getCustomers: (q: string) => request<AdminCustomers>(`/admin/customers?q=${encodeURIComponent(q)}`),
+  getSettings: () => request<AdminSettings>('/admin/settings'),
+  saveSettings: (s: { deliveryFeeGhs: number }) => request<AdminSettings>('/admin/settings', { method: 'PUT', body: s }),
+  exportAll: () => request<unknown>('/admin/export'),
+  unassignRider: async (id: string) => mapOrder(await request<any>(`/orders/${encodeURIComponent(id)}/unassign`, { method: 'POST' })),
+  refundOrder: async (id: string, manual: boolean) =>
+    mapOrder(await request<any>(`/orders/${encodeURIComponent(id)}/refund`, { method: 'POST', body: { manual } })),
   getFleet: () => request<{ kitchen: { name: string; address: string; lat: number; lng: number }; drivers: FleetDriver[] }>('/admin/fleet'),
   getAdminOverview: () =>
     request<{ totalOrders: number; totalRevenue: number; activeOrders: number; onlineDrivers: number }>('/admin/overview')

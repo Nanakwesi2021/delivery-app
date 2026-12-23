@@ -17,6 +17,8 @@ interface Rider {
   isOnline: boolean;
   rating: number | null;
   completedDeliveries: number;
+  owedGhs: number;
+  cashHeldGhs: number;
 }
 
 const STATUS: Record<Rider['status'], { label: string; cls: string }> = {
@@ -44,6 +46,22 @@ export const AdminRiders: React.FC = () => {
     setBusyId(r.id);
     try {
       const updated = await request<Rider>(`/admin/riders/${r.id}/status`, { method: 'POST', body: { status } });
+      setRiders((prev) => (prev || []).map((x) => (x.id === r.id ? { ...x, ...updated } : x)));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const settle = async (r: Rider) => {
+    const difference = r.owedGhs - r.cashHeldGhs;
+    const money =
+      difference >= 0 ? `Pay ${r.name} GHS ${difference.toFixed(2)}` : `Collect GHS ${(-difference).toFixed(2)} from ${r.name}`;
+    if (!window.confirm(`${money}, then press OK to record it.\n\nEarned: GHS ${r.owedGhs.toFixed(2)}\nCash they are holding: GHS ${r.cashHeldGhs.toFixed(2)}`)) return;
+    setBusyId(r.id);
+    try {
+      const updated = await request<Rider>(`/admin/riders/${r.id}/settle`, { method: 'POST' });
       setRiders((prev) => (prev || []).map((x) => (x.id === r.id ? { ...x, ...updated } : x)));
     } catch (e) {
       setError((e as Error).message);
@@ -107,9 +125,20 @@ export const AdminRiders: React.FC = () => {
           </div>
         </>
       ) : (
+        <>
+        {r.owedGhs > 0 && (
+          <div className="flex items-center justify-between gap-3 p-2.5 rounded-[8px] bg-[#F6F6F6] text-[11px]">
+            <span>
+              Earned <strong>GHS {r.owedGhs.toFixed(2)}</strong>, holding <strong>GHS {r.cashHeldGhs.toFixed(2)}</strong> cash
+            </span>
+            <button type="button" disabled={busyId === r.id} onClick={() => settle(r)} className="px-3 min-h-[32px] rounded-[6px] bg-black text-white font-bold shrink-0 disabled:opacity-40">
+              Settle up
+            </button>
+          </div>
+        )}
         <div className="flex items-center justify-between text-[11px] text-[#545454]">
           <span>
-            {r.completedDeliveries} deliveries{r.rating ? ` • ${r.rating.toFixed(2)} ★` : ''}
+            {r.completedDeliveries} deliveries • MoMo {r.momoNumber || 'not set'}
           </span>
           {r.status === 'active' ? (
             <button type="button" disabled={busyId === r.id} onClick={() => setStatus(r, 'suspended')} className="text-red-600 font-bold flex items-center gap-1 disabled:opacity-40">
@@ -121,6 +150,7 @@ export const AdminRiders: React.FC = () => {
             </button>
           )}
         </div>
+        </>
       )}
     </div>
   );

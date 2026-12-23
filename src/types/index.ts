@@ -21,6 +21,7 @@ export interface Product {
   /** e.g. Burgers, Wraps, Sides. The kitchen can add new ones. */
   category: string;
   imageUrl: string;
+  calories?: number;
   rating: number;
   orderCount: number;
   isAvailable: boolean;
@@ -86,6 +87,8 @@ export interface Order {
   recipient?: { name: string; phone: string } | null;
   /** Business billed on the receipt. */
   business?: { companyName: string; tin: string } | null;
+  /** Money going back to the customer. */
+  refund?: { status: 'due' | 'requested' | 'done'; amount: number } | null;
   promoCode?: string;
   specialInstructions?: string;
   paymentMethod: 'momo' | 'card' | 'cash';
@@ -194,6 +197,9 @@ export interface DriverProfile {
   driverLicenseNumber: string;
   isLicenseVerified: boolean;
   todayEarnings: number;
+  /** Live: what we still owe the rider, and cash they collected for us. */
+  owedGhs?: number;
+  cashHeldGhs?: number;
   tier: 'Gold Tier' | 'Silver Tier' | 'Bronze Tier';
   emergencyContact: string;
 }

@@ -14,24 +14,28 @@ export function validate(schema: ZodSchema) {
   };
 }
 
-export const customerSignupSchema = z.object({
-  name: z.string().min(2).max(100),
-  email: z.string().email(),
-  phone: z.string().min(10).max(15).regex(/^\+?[0-9]+$/),
-  password: z.string().min(8).max(128),
-  defaultAddress: z.string().max(500).optional()
-});
-
 export const driverSignupSchema = z.object({
   name: z.string().min(2).max(100),
-  email: z.string().email(),
-  phone: z.string().min(10).max(15).regex(/^\+?[0-9]+$/),
-  password: z.string().min(8).max(128),
+  email: z.string().email().max(150),
+  password: z.string().min(10).max(128),
   vehicleType: z.string().max(100).optional(),
   vehiclePlate: z.string().min(3).max(20),
   licenseNumber: z.string().min(3).max(50),
   ghanaCardNumber: z.string().min(3).max(50),
-  momoNumber: z.string().min(10).max(15)
+  momoNumber: z.string().min(9).max(16)
+});
+
+export const payoutNumberSchema = z.object({
+  momoNumber: z.string().min(9).max(16)
+});
+
+export const refundSchema = z.object({
+  /** true: the money was already sent back some other way. */
+  manual: z.boolean()
+});
+
+export const adminSettingsSchema = z.object({
+  deliveryFeeGhs: z.number().finite().min(0).max(500)
 });
 
 export const loginSchema = z.object({
@@ -46,14 +50,22 @@ export const otpSchema = z.object({
 
 // The client sends only what was chosen; the server looks up prices from the menu
 // and computes every total itself, so amounts cannot be tampered with.
+const cartItems = z.array(z.object({
+  productId: z.string().min(1).max(100),
+  sizeId: z.string().max(100).optional(),
+  addonIds: z.array(z.string().max(100)).max(20).optional().default([]),
+  quantity: z.number().int().min(1).max(50),
+  specialInstructions: z.string().max(500).optional()
+})).min(1).max(50);
+
+export const quoteSchema = z.object({
+  items: cartItems,
+  promoCode: z.string().max(40).optional()
+});
+
 export const createOrderSchema = z.object({
-  items: z.array(z.object({
-    productId: z.string().min(1).max(100),
-    sizeId: z.string().max(100).optional(),
-    addonIds: z.array(z.string().max(100)).max(20).optional().default([]),
-    quantity: z.number().int().min(1).max(50),
-    specialInstructions: z.string().max(500).optional()
-  })).min(1).max(50),
+  items: cartItems,
+  clientRequestId: z.string().min(8).max(80).optional(),
   paymentMethod: z.enum(['momo', 'card', 'cash']),
   promoCode: z.string().max(40).optional(),
   deliveryAddress: z.object({
@@ -77,16 +89,19 @@ export const updateOrderStatusSchema = z.object({
   triggeredBy: z.string().min(1).optional()
 });
 
+const optionId = z.string().max(100).optional();
+const money = z.number().finite().max(10_000);
+
 export const menuItemSchema = z.object({
   name: z.string().min(1).max(200),
   category: z.string().min(1).max(100),
   description: z.string().max(1000).optional().default(''),
-  basePrice: z.number().min(0),
+  basePrice: money.min(0),
   imageUrl: z.string().url().max(2048),
-  calories: z.number().int().min(0).optional().default(650),
+  calories: z.number().int().min(0).max(20_000).optional(),
   isAvailable: z.boolean().optional().default(true),
-  sizes: z.array(z.any()).optional().default([]),
-  addons: z.array(z.any()).optional().default([])
+  sizes: z.array(z.object({ id: optionId, name: z.string().min(1).max(60), priceModifier: money.min(-10_000).optional().default(0) })).max(20).optional().default([]),
+  addons: z.array(z.object({ id: optionId, name: z.string().min(1).max(60), price: money.min(0).optional().default(0) })).max(40).optional().default([])
 });
 
 export const driverLocationSchema = z.object({
@@ -133,12 +148,6 @@ export const sendOtpSchema = z.object({
 export const initPaymentSchema = z.object({
   orderId: z.string().min(1),
   callbackUrl: z.string().url().optional()
-});
-
-export const chargeMomoSchema = z.object({
-  orderId: z.string().min(1),
-  momoNumber: z.string().min(10).max(15),
-  momoProvider: z.enum(['mtn', 'vod', 'tgo']).optional()
 });
 
 // ---- Account features ----

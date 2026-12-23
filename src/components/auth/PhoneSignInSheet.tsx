@@ -194,7 +194,7 @@ export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, rea
               <span>Send code</span>
             </button>
             <p className="text-[11px] text-center text-neutral-400">
-              By continuing you agree to FreshBite’s terms and privacy policy.
+              By continuing you agree to FreshBite’s terms and privacy policy. Read them under Account › Legal.
             </p>
           </form>
         )}

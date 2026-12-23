@@ -50,7 +50,7 @@ FreshBite connects all 4 operational stakeholders in real-time with instant cros
 - **Accra Live Fleet Command Canvas**: Vector road network (Liberation Rd, Ring Rd, Oxford St, Coastline) with real-time moving couriers.
 - **Menu Catalog CRUD**: Add dishes, upload photos, set prices, and toggle out-of-stock items with instant customer sync.
 - **Ghana Pricing & Surge Matrix**: Configurable base fee, per-km distance rate, and surge multipliers (1.0x to 2.0x).
-- **Paystack & MoMo Escrow**: Webhook management, daily driver wallet auto-settlement, and 1-click JSON database snapshot backup.
+- **Settings**: delivery fee, status of payments, SMS and storage, and a one-click data backup. (The investor demo shows illustrated settings.)
 
 ---
 
@@ -107,3 +107,29 @@ Open your browser to test each portal:
 
 ## 📄 License
 MIT License © 2026 FreshBite Ghana.
+
+---
+
+## Going live checklist
+
+**Database (Postgres 14 or newer)**
+- Add a Postgres database next to the API (on Railway: New > Database > PostgreSQL) and turn on its automatic backups.
+- Give the API its address as `DATABASE_URL`. Tables are created and updated by the API itself when it starts.
+- Moving from the old JSON file: before the first start, set `DATA_DIR` to the folder holding `freshbite.json`. It is copied into the empty database, checked, and left as it was.
+- Restoring a file downloaded from Admin › Settings: point `DATABASE_URL` at an empty database, run `npm run import-json -- file.json`, start the API, then set staff passwords again (they are not in the file).
+
+**API (`server/`, e.g. Railway)**
+- Run one instance. The data would be safe with more, but live updates and SMS codes are kept in the memory of a single one.
+- Set `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET` (`openssl rand -hex 32`), `CORS_ORIGIN` (the website address), `PAYSTACK_SECRET_KEY` (`sk_live_…`), `PAYSTACK_CALLBACK_URL`, `ARKESEL_API_KEY` and `ARKESEL_SENDER`. Leave `PAYSTACK_MOCK` unset.
+- In Paystack, point the webhook at `https://<api>/api/payments/webhook`.
+- Set staff passwords with `npm run set-password -- <email>`, run where `DATABASE_URL` is set.
+- Watch `https://<api>/api/health` with an uptime monitor. It returns 503 when the database does not answer.
+
+**Tests**
+- `npm test` in `server/` uses a built-in Postgres. `npm run test:postgres` runs the same tests on a real, temporary Postgres server if one is installed.
+
+**Website (Vercel)**
+- Set `VITE_API_BASE=https://<api>/api`. Security headers are in `vercel.json`; `npm run preview` applies them locally.
+
+**Day to day**
+- Cancelled paid orders show **Refund** in Admin › Live Operations. Rider pay and cash are closed with **Settle up** in Admin › Drivers.

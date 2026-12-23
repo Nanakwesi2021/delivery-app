@@ -25,7 +25,7 @@ interface Props {
 
 /** The Account tab: a home screen plus one page per feature, with a back stack. */
 export const ProfileScreen: React.FC<Props> = ({ onOpenOrder, onBrowseMenu = () => undefined }) => {
-  const { isDemo, authStatus } = useApp();
+  const { isDemo, authStatus, requestSignIn } = useApp();
   const [stack, setStack] = useState<{ view: AccountView; params?: AccountNavParams }[]>([{ view: 'home' }]);
   const [riderForm, setRiderForm] = useState(false);
   const signedIn = isDemo || authStatus === 'signedIn';
@@ -48,7 +48,7 @@ export const ProfileScreen: React.FC<Props> = ({ onOpenOrder, onBrowseMenu = () 
 
   return (
     <div className="flex-1 flex flex-col bg-white overflow-hidden relative min-h-0">
-      {current === 'home' && <AccountHome go={go} onBecomeRider={() => setRiderForm(true)} />}
+      {current === 'home' && <AccountHome go={go} onBecomeRider={() => (signedIn ? setRiderForm(true) : requestSignIn())} />}
       {current === 'help' && <HelpScreen {...screen} params={params} />}
       {current === 'wallet' && <WalletScreen {...screen} />}
       {current === 'safety' && <SafetyScreen {...screen} />}

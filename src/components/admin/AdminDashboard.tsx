@@ -4,6 +4,8 @@ import { API_BASE, api } from '../../services/api';
 import { AdminFleetMap } from './AdminFleetMap';
 import { AdminSupport } from './AdminSupport';
 import { AdminRiders } from './AdminRiders';
+import { LiveAnalytics, LiveCustomers, LiveOrderActions, LiveSettings } from './AdminLive';
+import { SignOutButton } from '../common/SignOutButton';
 import {
   LayoutDashboard,
   UtensilsCrossed,
@@ -12,7 +14,6 @@ import {
   Users,
   Settings,
   Search,
-  Bell,
   Clock,
   MapPin,
   CheckCircle2,
@@ -145,6 +146,15 @@ export const AdminDashboard: React.FC = () => {
   const [formCategory, setFormCategory] = useState<string>('Burgers');
   const [formImage, setFormImage] = useState<string>('https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80');
   const [formAvailable, setFormAvailable] = useState<boolean>(true);
+  // One per line: "Large, 12". Empty add-ons means none.
+  const [formSizes, setFormSizes] = useState<string>('Regular, 0');
+  const [formAddons, setFormAddons] = useState<string>('');
+  const parseOptions = (text: string) =>
+    text.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
+      const at = line.lastIndexOf(',');
+      const price = at === -1 ? NaN : Number(line.slice(at + 1));
+      return Number.isFinite(price) ? { name: line.slice(0, at).trim(), price } : { name: line, price: 0 };
+    }).filter((o) => o.name);
 
   const openAddModal = () => {
     setFormName('');
@@ -153,6 +163,8 @@ export const AdminDashboard: React.FC = () => {
     setFormCategory('Burgers');
     setFormImage('https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80');
     setFormAvailable(true);
+    setFormSizes('Regular, 0');
+    setFormAddons('');
     setIsAddModalOpen(true);
   };
 
@@ -164,11 +176,21 @@ export const AdminDashboard: React.FC = () => {
     setFormCategory(prod.category === 'All' ? 'Burgers' : prod.category);
     setFormImage(prod.imageUrl);
     setFormAvailable(prod.isAvailable);
+    setFormSizes(prod.sizes.map((s) => `${s.name}, ${s.priceDelta}`).join('\n'));
+    setFormAddons(prod.addons.map((a) => `${a.name}, ${a.price}`).join('\n'));
   };
 
   const handleSaveProduct = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim()) return;
+    // Keep the ids of options that already exist, so open baskets still match.
+    const sizes = parseOptions(formSizes).map((o) => ({ id: editingProduct?.sizes.find((s) => s.name === o.name)?.id, name: o.name, priceDelta: o.price }));
+    const addons = parseOptions(formAddons).map((o, i) => ({
+      id: editingProduct?.addons.find((a) => a.name === o.name)?.id || `add-${Date.now()}-${i}`,
+      name: o.name,
+      price: Math.max(0, o.price)
+    }));
+    if (!sizes.length) sizes.push({ id: undefined, name: 'Regular', priceDelta: 0 });
 
     if (editingProduct) {
       editProduct(editingProduct.id, {
@@ -177,7 +199,9 @@ export const AdminDashboard: React.FC = () => {
         price: Number(formPrice),
         category: formCategory,
         imageUrl: formImage.trim() || 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80',
-        isAvailable: formAvailable
+        isAvailable: formAvailable,
+        sizes,
+        addons
       });
       setEditingProduct(null);
     } else {
@@ -188,14 +212,8 @@ export const AdminDashboard: React.FC = () => {
         category: formCategory,
         imageUrl: formImage.trim() || 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80',
         isAvailable: formAvailable,
-        sizes: [
-          { name: 'Regular', priceDelta: 0 },
-          { name: 'Large', priceDelta: 12 }
-        ],
-        addons: [
-          { id: `add-${Date.now()}-1`, name: 'Extra Sauce', price: 4.0 },
-          { id: `add-${Date.now()}-2`, name: 'Extra Topping', price: 5.0 }
-        ]
+        sizes,
+        addons
       });
       setIsAddModalOpen(false);
     }
@@ -207,6 +225,10 @@ export const AdminDashboard: React.FC = () => {
   };
   const [searchQuery, setSearchQuery] = useState<string>('');
 
+  const needle = searchQuery.trim().toLowerCase();
+  const shownOrders = needle
+    ? orders.filter((o) => [o.orderNumber, o.customerName, o.customerPhone, o.driver?.name].some((v) => v?.toLowerCase().includes(needle)))
+    : orders;
   const activeOrders = orders.filter((o) => o.status !== 'delivered' && o.status !== 'declined');
   const completedOrders = orders.filter((o) => o.status === 'delivered');
   // Demo keeps its showcase numbers; live computes everything from real orders.
@@ -256,11 +278,14 @@ export const AdminDashboard: React.FC = () => {
       case 'preparing':
         return <span className="bg-black text-white px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">PREPARING</span>;
       case 'ready':
+        return <span className="bg-black text-white px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">{isDemo ? 'DELIVERING' : 'READY'}</span>;
       case 'picked_up':
       case 'en_route':
         return <span className="bg-black text-white px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">DELIVERING</span>;
       case 'delivered':
         return <span className="bg-[#F6F6F6] text-[#ABABAB] px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">DELIVERED</span>;
+      case 'declined':
+        return <span className="bg-red-50 text-red-700 px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">CANCELLED</span>;
       default:
         return <span className="bg-[#F6F6F6] text-[#545454] px-2 py-0.5 rounded-[4px] text-[10px] font-bold uppercase">{status}</span>;
     }
@@ -308,11 +333,11 @@ export const AdminDashboard: React.FC = () => {
 
         {/* Admin Profile Footer */}
         <div className="pt-4 border-t border-white/10 flex items-center gap-2.5 px-2">
-          <div className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center font-bold text-xs">
-            BA
+          <div className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center font-bold text-xs shrink-0" aria-hidden>
+            {adminProfile.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
           </div>
-          <div>
-            <p className="text-xs font-bold text-white leading-tight">Barnabas A.</p>
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-white leading-tight truncate">{adminProfile.name}</p>
             <p className="text-[10px] text-[#ABABAB]">Platform Admin</p>
           </div>
         </div>
@@ -365,20 +390,18 @@ export const AdminDashboard: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <div className="relative hidden sm:block">
+            {activeNav === 'operations' && <div className="relative hidden sm:block">
               <Search className="w-3.5 h-3.5 text-[#ABABAB] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
               <input
                 type="search"
-                aria-label="Search orders and drivers"
-                placeholder="Search orders, drivers..."
+                aria-label="Search orders by number, customer, phone or rider"
+                placeholder="Order, customer, rider"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-44 lg:w-56 text-xs bg-[#F6F6F6] pl-9 pr-3 py-1.5 rounded-[100px] border border-[#F0F0F0] focus:outline-none"
               />
-            </div>
-            <button type="button" aria-label="Notifications" className="w-10 h-10 rounded-full bg-[#F6F6F6] flex items-center justify-center text-black">
-              <Bell className="w-4 h-4" aria-hidden />
-            </button>
+            </div>}
+            <SignOutButton className="w-10 h-10 rounded-full bg-[#F6F6F6] text-black" />
           </div>
         </div>
 
@@ -595,17 +618,18 @@ export const AdminDashboard: React.FC = () => {
               <div className={`lg:col-span-5 bg-white min-w-0 rounded-[12px] border border-[#F0F0F0] p-4 flex flex-col shadow-xs`}>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-extrabold text-[#000000] uppercase tracking-wider">
-                    Recent Orders ({orders.length})
+                    Recent Orders ({shownOrders.length})
                   </h3>
                   <span className="text-[10px] text-[#ABABAB] font-bold">Auto-syncing</span>
                 </div>
 
                 <div className="flex-1 overflow-y-auto space-y-2.5 max-h-80 no-scrollbar">
-                  {orders.map((ord) => (
+                  {shownOrders.length === 0 && <p className="text-xs text-[#545454] py-4 text-center">No orders found.</p>}
+                  {shownOrders.map((ord) => (
                     <div
                       key={ord.id}
                       className={`p-3 rounded-[8px] border border-[#F0F0F0] space-y-1.5 transition-all ${
-                        ord.status === 'delivered' ? 'opacity-40 bg-[#FAFAFA]' : 'bg-white'
+                        ord.status === 'delivered' && !ord.refund ? 'opacity-40 bg-[#FAFAFA]' : 'bg-white'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -626,8 +650,11 @@ export const AdminDashboard: React.FC = () => {
                         </span>
                         <span className="text-[10px] text-[#ABABAB]">
                           {ord.paymentMethod.toUpperCase()}
+                          {!isDemo && ` • ${ord.paymentStatus === 'paid' ? 'paid' : 'not paid'}`}
                         </span>
                       </div>
+                      {!isDemo && ord.driver && <p className="text-[11px] text-[#545454]">Rider: {ord.driver.name}</p>}
+                      {!isDemo && <LiveOrderActions order={ord} />}
                     </div>
                   ))}
                 </div>
@@ -747,6 +774,7 @@ export const AdminDashboard: React.FC = () => {
                         onClick={() => openEditModal(prod)}
                         className="w-8 h-8 rounded-[8px] bg-[#F6F6F6] hover:bg-black hover:text-white text-black flex items-center justify-center transition-colors"
                         title="Edit Dish"
+                        aria-label={`Edit ${prod.name}`}
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
@@ -756,6 +784,7 @@ export const AdminDashboard: React.FC = () => {
                         onClick={() => setDeleteConfirmId(prod.id)}
                         className="w-8 h-8 rounded-[8px] bg-[#F6F6F6] hover:bg-red-600 hover:text-white text-[#ABABAB] flex items-center justify-center transition-colors"
                         title="Delete Dish"
+                        aria-label={`Delete ${prod.name}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -821,7 +850,10 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {/* ANALYTICS TAB */}
-        {activeNav === 'analytics' && (
+        {activeNav === 'analytics' && !isDemo && <LiveAnalytics />}
+        {activeNav === 'customers' && !isDemo && <LiveCustomers />}
+        {activeNav === 'settings' && !isDemo && <LiveSettings />}
+        {activeNav === 'analytics' && isDemo && (
           <div className="flex-1 scroll-area p-4 md:p-6 space-y-4 no-scrollbar">
             <h3 className="text-base font-extrabold text-[#000000]">Performance & Revenue Metrics</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
@@ -845,7 +877,7 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {/* CUSTOMERS DIRECTORY TAB */}
-        {activeNav === 'customers' && (
+        {activeNav === 'customers' && isDemo && (
           <div className="flex-1 scroll-area p-4 md:p-6 space-y-4 no-scrollbar">
             <div>
               <h3 className="text-base font-extrabold text-[#000000]">Registered Customer Directory</h3>
@@ -894,7 +926,7 @@ export const AdminDashboard: React.FC = () => {
         )}
 
         {/* SETTINGS / ADMIN PROFILE TAB */}
-        {activeNav === 'settings' && (
+        {activeNav === 'settings' && isDemo && (
           <div className="flex-1 scroll-area p-4 md:p-6 space-y-6 no-scrollbar relative">
             {/* Header & Save Confirmation Toast */}
             <div className="flex items-center justify-between">
@@ -1320,6 +1352,7 @@ export const AdminDashboard: React.FC = () => {
                   <input
                     type="number"
                     step="0.5"
+                    min="0"
                     required
                     value={formPrice}
                     onChange={(e) => setFormPrice(Number(e.target.value))}
@@ -1356,6 +1389,21 @@ export const AdminDashboard: React.FC = () => {
                   onChange={(e) => setFormDesc(e.target.value)}
                   className="w-full font-medium px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {([['Sizes', formSizes, setFormSizes, 'Regular, 0\nLarge, 12'], ['Add-ons', formAddons, setFormAddons, 'Extra sauce, 4']] as const).map(([label, value, set, hint]) => (
+                  <label key={label} className="block text-[11px] font-bold text-[#545454]">
+                    {label}: name, extra GHS
+                    <textarea
+                      rows={3}
+                      placeholder={hint}
+                      value={value}
+                      onChange={(e) => set(e.target.value)}
+                      className="mt-1 w-full font-medium px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                    />
+                  </label>
+                ))}
               </div>
 
               <div>

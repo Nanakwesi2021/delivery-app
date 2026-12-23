@@ -1,52 +1,55 @@
 import { describe, it, expect } from 'vitest';
-import { customerSignupSchema, loginSchema, createOrderSchema, updateOrderStatusSchema } from '../middleware/validate';
+import { driverSignupSchema, loginSchema, createOrderSchema, updateOrderStatusSchema } from '../middleware/validate';
+
+const rider = { vehiclePlate: 'GW-1-24', licenseNumber: 'LIC1', ghanaCardNumber: 'GHA-1', momoNumber: '0241234567' };
 
 describe('Validation Schemas', () => {
-  describe('customerSignupSchema', () => {
-    it('should accept valid customer signup data', () => {
-      const result = customerSignupSchema.safeParse({
+  describe('driverSignupSchema', () => {
+    it('should accept valid rider application', () => {
+      const result = driverSignupSchema.safeParse({
         name: 'Barnabas Eshun',
         email: 'barnabas@freshbite.com',
-        phone: '+233501234567',
+        ...rider,
         password: 'SecurePass123!'
       });
       expect(result.success).toBe(true);
     });
 
     it('should reject missing password', () => {
-      const result = customerSignupSchema.safeParse({
+      const result = driverSignupSchema.safeParse({
         name: 'Barnabas Eshun',
         email: 'barnabas@freshbite.com',
-        phone: '+233501234567'
+        ...rider
       });
       expect(result.success).toBe(false);
     });
 
     it('should reject short password', () => {
-      const result = customerSignupSchema.safeParse({
+      const result = driverSignupSchema.safeParse({
         name: 'Barnabas Eshun',
         email: 'barnabas@freshbite.com',
-        phone: '+233501234567',
+        ...rider,
         password: '123'
       });
       expect(result.success).toBe(false);
     });
 
     it('should reject invalid email', () => {
-      const result = customerSignupSchema.safeParse({
+      const result = driverSignupSchema.safeParse({
         name: 'Barnabas',
         email: 'not-an-email',
-        phone: '+233501234567',
+        ...rider,
         password: 'SecurePass123!'
       });
       expect(result.success).toBe(false);
     });
 
-    it('should reject invalid phone', () => {
-      const result = customerSignupSchema.safeParse({
+    it('should reject an invalid payout number', () => {
+      const result = driverSignupSchema.safeParse({
         name: 'Barnabas',
         email: 'barnabas@freshbite.com',
-        phone: 'abc',
+        ...rider,
+        momoNumber: 'abc',
         password: 'SecurePass123!'
       });
       expect(result.success).toBe(false);

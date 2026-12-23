@@ -8,19 +8,20 @@ interface DriverOnboardingModalProps {
 }
 
 export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ onClose }) => {
-  const { updateDriverProfile } = useApp();
+  const { isDemo, customerProfile } = useApp();
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('+233 50 ');
+  const [name, setName] = useState(isDemo ? '' : customerProfile.name);
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [vehicleType, setVehicleType] = useState('Motorbike (150cc)');
-  const [vehiclePlate, setVehiclePlate] = useState('GW-4821-24');
-  const [licenseNumber, setLicenseNumber] = useState('DVLA-GH-88921');
-  const [ghanaCardNumber, setGhanaCardNumber] = useState('GHA-7281920-1');
-  const [momoNumber, setMomoNumber] = useState('0551234567');
+  const [vehiclePlate, setVehiclePlate] = useState('');
+  const [licenseNumber, setLicenseNumber] = useState('');
+  const [ghanaCardNumber, setGhanaCardNumber] = useState('');
+  const [momoNumber, setMomoNumber] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,32 +29,9 @@ export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ on
     setLoading(true);
 
     try {
-      const res = await api.signupDriver({
-        name,
-        email,
-        phone: phone.replace(/\s+/g, ''),
-        vehicleType,
-        vehiclePlate,
-        licenseNumber,
-        ghanaCardNumber,
-        momoNumber
-      });
-
-      updateDriverProfile({
-        name: res.user.name,
-        phone: res.user.phone,
-        vehicleType,
-        vehiclePlate,
-        driverLicenseNumber: licenseNumber,
-        momoPayoutPhone: momoNumber,
-        momoNetwork: 'MTN MoMo',
-        rating: 5.0,
-        totalDeliveries: 0,
-        todayEarnings: 0.0,
-        tier: 'Gold Tier',
-        isLicenseVerified: false
-      });
-
+      if (!isDemo) {
+        await api.signupDriver({ name, email, password, vehicleType, vehiclePlate, licenseNumber, ghanaCardNumber, momoNumber });
+      }
       setSubmitted(true);
     } catch (err: any) {
       setError(err.message || 'Driver onboarding failed.');
@@ -68,8 +46,8 @@ export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ on
         <div role="status" className="apple-glass-dark rounded-[28px] border border-white/20 p-6 space-y-3 text-center animate-slideUp">
           <h3 className="text-lg font-black">Application received</h3>
           <p className="text-sm text-white/70">
-            Thanks! Our fleet team checks your licence and Ghana Card, then calls you to finish onboarding. You can sign in to
-            the rider app once your account is approved.
+            Thanks! Our fleet team checks your licence and Ghana Card, then calls you to finish onboarding. Once you're approved, sign in to
+            the rider app with this email or your phone number, and the password you just chose.
           </p>
           <button type="button" onClick={onClose} className="w-full bg-white text-black font-bold py-3 rounded-[14px] text-sm">
             Done
@@ -96,8 +74,10 @@ export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ on
             </p>
           </div>
           <button
+            type="button"
+            aria-label="Close"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white apple-press"
+            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white apple-press"
           >
             <X className="w-4 h-4" />
           </button>
@@ -132,8 +112,9 @@ export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ on
               <input
                 type="tel"
                 required
+                readOnly={!isDemo}
                 placeholder="+233 50 987 6543"
-                value={phone}
+                value={isDemo ? phone : customerProfile.phone}
                 onChange={(e) => setPhone(e.target.value)}
                 className="w-full bg-white/5 border border-white/10 rounded-[14px] px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-[#34C759]"
               />
@@ -161,7 +142,7 @@ export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ on
               <input
                 type="text"
                 required
-                placeholder="GW-4821-24"
+                placeholder="Plate on your bike"
                 value={vehiclePlate}
                 onChange={(e) => setVehiclePlate(e.target.value)}
                 className="w-full bg-white/5 border border-white/10 rounded-[14px] px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-[#34C759]"
@@ -174,7 +155,7 @@ export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ on
               <input
                 type="text"
                 required
-                placeholder="DVLA-GH-88921"
+                placeholder="Licence number"
                 value={licenseNumber}
                 onChange={(e) => setLicenseNumber(e.target.value)}
                 className="w-full bg-white/5 border border-white/10 rounded-[14px] px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-[#34C759]"
@@ -190,7 +171,7 @@ export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ on
               <input
                 type="text"
                 required
-                placeholder="GHA-7281920-1"
+                placeholder="GHA-…"
                 value={ghanaCardNumber}
                 onChange={(e) => setGhanaCardNumber(e.target.value)}
                 className="w-full bg-white/5 border border-white/10 rounded-[14px] px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-[#34C759]"
@@ -198,18 +179,37 @@ export const DriverOnboardingModal: React.FC<DriverOnboardingModalProps> = ({ on
             </div>
             <div>
               <label className="text-[10px] font-bold text-white/70 uppercase tracking-wider block mb-1">
-                MTN MoMo Payout Number
+                MoMo Payout Number
               </label>
               <input
                 type="tel"
                 required
-                placeholder="0551234567"
+                placeholder="055 123 4567"
                 value={momoNumber}
                 onChange={(e) => setMomoNumber(e.target.value)}
                 className="w-full bg-white/5 border border-white/10 rounded-[14px] px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-[#34C759]"
               />
             </div>
           </div>
+
+          {!isDemo && (
+            <div>
+              <label htmlFor="rider-password" className="text-[10px] font-bold text-white/70 uppercase tracking-wider block mb-1">
+                Rider app password (10 characters or more)
+              </label>
+              <input
+                id="rider-password"
+                type="password"
+                required
+                minLength={10}
+                maxLength={128}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full bg-white/5 border border-white/10 rounded-[14px] px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-[#34C759]"
+              />
+            </div>
+          )}
 
           <button
             type="submit"

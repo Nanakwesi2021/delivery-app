@@ -1,3 +1,4 @@
+import { getSetting } from '../database/db';
 import { MenuService } from './MenuService';
 
 export const PROMO_CODES: Record<string, { type: 'amount' | 'free_delivery'; value: number }> = {
@@ -6,7 +7,10 @@ export const PROMO_CODES: Record<string, { type: 'amount' | 'free_delivery'; val
   FREEDELIVERY: { type: 'free_delivery', value: 0 }
 };
 
-export function getDeliveryFee(): number {
+export async function getDeliveryFee(): Promise<number> {
+  // Set in the admin app; the environment variable is the starting value.
+  const saved = await getSetting<number | undefined>('delivery_fee_ghs', undefined);
+  if (typeof saved === 'number' && saved >= 0) return saved;
   const fee = Number(process.env.DELIVERY_FEE_GHS);
   return Number.isFinite(fee) && fee >= 0 ? fee : 10;
 }
@@ -25,8 +29,8 @@ export class PricingError extends Error {}
 
 /** Prices a cart from the live menu. Throws PricingError for anything the
  *  customer should be told about (item sold out, unknown option, bad promo). */
-export function priceOrder(items: OrderItemRequest[], promoCode?: string) {
-  const menu = MenuService.getAllProducts();
+export async function priceOrder(items: OrderItemRequest[], promoCode?: string) {
+  const menu = await MenuService.getAllProducts();
 
   const lineItems = items.map((req, index) => {
     const product = menu.find((p) => p.id === req.productId);
@@ -71,7 +75,7 @@ export function priceOrder(items: OrderItemRequest[], promoCode?: string) {
   });
 
   const subtotal = round2(lineItems.reduce((s, l) => s + l.lineTotal, 0));
-  let deliveryFee = getDeliveryFee();
+  let deliveryFee = await getDeliveryFee();
   let discount = 0;
   let appliedPromo: string | undefined;
 

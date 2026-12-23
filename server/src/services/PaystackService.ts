@@ -2,6 +2,7 @@ import crypto from 'crypto';
 
 const secretKey = () => process.env.PAYSTACK_SECRET_KEY || '';
 const PAYSTACK_BASE_URL = 'https://api.paystack.co';
+const TIMEOUT_MS = 15_000;
 
 export interface PaystackInitResponse {
   status: boolean;
@@ -25,16 +26,6 @@ export interface PaystackVerifyResponse {
     paid_at: string;
     customer: { email: string };
     metadata: Record<string, any>;
-  };
-}
-
-export interface PaystackChargeResponse {
-  status: boolean;
-  message: string;
-  data: {
-    reference: string;
-    status: string;
-    display_text?: string;
   };
 }
 
@@ -86,6 +77,7 @@ export class PaystackService {
     const res = await fetch(`${PAYSTACK_BASE_URL}/transaction/initialize`, {
       method: 'POST',
       headers: this.headers(),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       body: JSON.stringify({
         email: params.email,
         amount: Math.round(params.amount * 100),
@@ -104,35 +96,18 @@ export class PaystackService {
     return res.json();
   }
 
-  static async chargeMobileMoney(params: {
-    email: string;
-    amount: number;
-    reference: string;
-    momoProvider: string;
-    momoNumber: string;
-    metadata?: Record<string, any>;
-  }): Promise<PaystackChargeResponse> {
-    const res = await fetch(`${PAYSTACK_BASE_URL}/charge`, {
+  /** Sends money back for one charge. Paystack finishes refunds in its own time. */
+  static async refund(reference: string, amount: number): Promise<void> {
+    if (this.isMockMode()) return;
+    if (!secretKey()) throw new Error('Paystack is not configured.');
+    const res = await fetch(`${PAYSTACK_BASE_URL}/refund`, {
       method: 'POST',
       headers: this.headers(),
-      body: JSON.stringify({
-        email: params.email,
-        amount: Math.round(params.amount * 100),
-        reference: params.reference,
-        currency: 'GHS',
-        mobile_money: {
-          phone: params.momoNumber,
-          provider: params.momoProvider
-        },
-        metadata: params.metadata || {}
-      })
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      body: JSON.stringify({ transaction: reference, amount: Math.round(amount * 100), currency: 'GHS' })
     });
-
-    if (!res.ok) {
-      throw new Error('Failed to initiate mobile money charge.');
-    }
-
-    return res.json();
+    const data: any = await res.json().catch(() => null);
+    if (!res.ok || !data?.status) throw new Error(data?.message || 'Paystack did not accept the refund.');
   }
 
   static async verifyTransaction(reference: string): Promise<PaystackVerifyResponse> {
@@ -157,7 +132,8 @@ export class PaystackService {
 
     const res = await fetch(`${PAYSTACK_BASE_URL}/transaction/verify/${encodeURIComponent(reference)}`, {
       method: 'GET',
-      headers: this.headers()
+      headers: this.headers(),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
     });
 
     if (!res.ok) {

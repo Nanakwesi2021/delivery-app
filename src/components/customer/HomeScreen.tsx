@@ -54,7 +54,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracki
       .map((s) => s.trim())
       // Drop "House 14" / "Hse 3" style prefixes so the street + area shows
       .filter((p) => p && !/^(house|hse|plot|apt|flat|no\.?)\s*\d+[a-z]?$/i.test(p));
-    return parts.slice(0, 2).join(', ') || 'Oxford St, Osu';
+    return parts.slice(0, 2).join(', ') || addr;
   };
 
   return (

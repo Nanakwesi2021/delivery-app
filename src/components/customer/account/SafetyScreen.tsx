@@ -15,7 +15,7 @@ const EMERGENCY = [
 const ACTIVE = ['pending', 'accepted', 'preparing', 'ready', 'picked_up', 'en_route'];
 
 export const SafetyScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
-  const { orders, activeOrder, authStatus, isDemo } = useApp();
+  const { orders, activeOrder, authStatus, isDemo, requestSignIn } = useApp();
   const [shared, setShared] = useState<string | null>(null);
   const live = activeOrder && ACTIVE.includes(activeOrder.status) ? activeOrder : orders.find((o) => ACTIVE.includes(o.status));
 
@@ -57,7 +57,7 @@ export const SafetyScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
               icon={<ShieldAlert className="w-6 h-6" />}
               title="Report a safety issue"
               subtitle="A rider, a delivery or food safety. We review every report."
-              onClick={() => (isDemo || authStatus === 'signedIn' ? go('help', { helpCategory: 'safety', helpSubject: 'Safety report' }) : undefined)}
+              onClick={() => (isDemo || authStatus === 'signedIn' ? go('help', { helpCategory: 'safety', helpSubject: 'Safety report' }) : requestSignIn())}
             />
           </RowList>
         </Card>

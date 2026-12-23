@@ -4,12 +4,13 @@
  *   npm run set-password -- kwaku@freshbite.com
  *
  * The password is read from the STAFF_PASSWORD environment variable, or asked for
- * on the terminal, so it never lands in shell history.
+ * on the terminal, so it never lands in shell history. Works while the server runs;
+ * anyone signed in with the old password is signed out.
  */
 import 'dotenv/config';
 import readline from 'readline';
 import bcrypt from 'bcryptjs';
-import { db, initDatabase } from '../database/db';
+import { closeDatabase, initDatabase, one, savePassword } from '../database/db';
 
 async function ask(question: string): Promise<string> {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -17,26 +18,20 @@ async function ask(question: string): Promise<string> {
 }
 
 async function main() {
-  initDatabase();
   const identifier = process.argv[2];
-  if (!identifier) {
-    console.error('Usage: npm run set-password -- <email or phone>');
-    process.exit(1);
-  }
-  const user = db.prepare('SELECT * FROM users WHERE email = ? OR phone = ?').get(identifier.toLowerCase(), identifier) as any;
-  if (!user) {
-    console.error(`No user found for ${identifier}`);
-    process.exit(1);
-  }
+  if (!identifier) throw new Error('Usage: npm run set-password -- <email or phone>');
+  await initDatabase();
+  const user = await one(`SELECT * FROM users WHERE role <> 'customer' AND (email = $1 OR phone = $2)`, [identifier.toLowerCase(), identifier]);
+  if (!user) throw new Error(`No staff account found for ${identifier}.`);
   const password = process.env.STAFF_PASSWORD || (await ask(`New password for ${user.name} (${user.role}): `));
-  if (!password || password.length < 10) {
-    console.error('Password must be at least 10 characters.');
-    process.exit(1);
-  }
-  user.password_hash = await bcrypt.hash(password, 12);
-  user.status = 'active';
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(user.password_hash, user.id);
-  console.log(`Password set for ${user.name} (${user.role}). Account is active.`);
+  if (!password || password.length < 10) throw new Error('Password must be at least 10 characters.');
+  await savePassword(user.id, await bcrypt.hash(password, 12), 'active');
+  console.log(`Password saved for ${user.name} (${user.role}).`);
 }
 
-main();
+main()
+  .catch((err) => {
+    console.error(err.message);
+    process.exitCode = 1;
+  })
+  .finally(closeDatabase);

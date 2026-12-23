@@ -1,21 +1,31 @@
 import { Request, Response } from 'express';
 import { PaystackService } from '../services/PaystackService';
 import { OrderService } from '../services/OrderService';
-import { db } from '../database/db';
+import { orderRow } from '../database/db';
 import { AuthenticatedRequest } from '../middleware/auth';
 
+/** Paystack sends metadata back as an object, a JSON string or an empty string. */
+function orderIdFrom(metadata: any): string | undefined {
+  try {
+    const m = typeof metadata === 'string' ? JSON.parse(metadata || '{}') : metadata;
+    return typeof m?.orderId === 'string' ? m.orderId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Paystack says a charge succeeded: only accept it if it paid this order's full amount in cedis. */
-function applySuccessfulCharge(data: { reference: string; amount: number; currency: string; metadata?: any }) {
-  const orderId = data.metadata?.orderId;
+async function applySuccessfulCharge(data: { reference: string; amount: number; currency: string; metadata?: any }) {
+  const orderId = orderIdFrom(data.metadata);
   if (!orderId) return { ok: false, reason: 'missing order' };
-  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as any;
+  const order = await orderRow(orderId);
   if (!order) return { ok: false, reason: 'unknown order' };
   const expected = Math.round(order.total * 100);
   if (data.currency !== 'GHS' || Number(data.amount) < expected) {
     console.error(`[Payment] Amount mismatch for order ${order.order_number}: got ${data.amount} ${data.currency}, expected ${expected} GHS`);
     return { ok: false, reason: 'amount mismatch' };
   }
-  OrderService.markPaid(orderId, data.reference);
+  await OrderService.markPaid(orderId, data.reference, Number(data.amount) / 100);
   return { ok: true, orderId };
 }
 
@@ -23,7 +33,7 @@ export class PaymentController {
   static async initializePayment(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const { orderId, callbackUrl } = req.body;
-      const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as any;
+      const order = await orderRow(orderId);
       if (!order || order.customer_id !== req.user!.id) {
         res.status(404).json({ error: 'Order not found.' });
         return;
@@ -32,8 +42,8 @@ export class PaymentController {
         res.status(400).json({ error: 'Order has already been paid.' });
         return;
       }
-      if (order.status === 'cancelled') {
-        res.status(400).json({ error: 'This order was cancelled.' });
+      if (order.status !== 'pending') {
+        res.status(400).json({ error: order.status === 'cancelled' ? 'This order was cancelled.' : 'This order does not need a payment.' });
         return;
       }
       if (!PaystackService.isConfigured()) {
@@ -71,41 +81,12 @@ export class PaymentController {
     }
   }
 
-  static async chargeMomo(req: AuthenticatedRequest, res: Response): Promise<void> {
-    try {
-      const { orderId, momoNumber, momoProvider } = req.body;
-      const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as any;
-      if (!order || order.customer_id !== req.user!.id) {
-        res.status(404).json({ error: 'Order not found.' });
-        return;
-      }
-
-      const reference = PaystackService.generateReference();
-      const result = await PaystackService.chargeMobileMoney({
-        email: req.user!.email,
-        amount: order.total,
-        reference,
-        momoProvider: momoProvider || 'mtn',
-        momoNumber,
-        metadata: { orderId: order.id, orderNumber: order.order_number, customerId: req.user!.id }
-      });
-
-      res.json({
-        reference: result.data.reference,
-        status: result.data.status,
-        displayText: result.data.display_text
-      });
-    } catch {
-      res.status(400).json({ error: 'Failed to initiate mobile money payment.' });
-    }
-  }
-
   static async verifyPayment(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const reference = String(req.params.reference);
       const result = await PaystackService.verifyTransaction(reference);
-      const orderId = result.data.metadata?.orderId;
-      const order = orderId ? (db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as any) : null;
+      const orderId = orderIdFrom(result.data.metadata);
+      const order = orderId ? await orderRow(orderId) : null;
 
       if (!order || (req.user!.role !== 'admin' && order.customer_id !== req.user!.id)) {
         res.status(404).json({ error: 'Payment not found.' });
@@ -113,10 +94,10 @@ export class PaymentController {
       }
 
       if (result.data.status === 'success') {
-        const applied = applySuccessfulCharge(result.data);
-        res.json({ verified: applied.ok, status: applied.ok ? 'success' : 'mismatch', reference, order: OrderService.getOrderById(order.id) });
+        const applied = await applySuccessfulCharge(result.data);
+        res.json({ verified: applied.ok, status: applied.ok ? 'success' : 'mismatch', reference, order: await OrderService.getOrderById(order.id) });
       } else {
-        res.json({ verified: false, status: result.data.status, reference, order: OrderService.getOrderById(order.id) });
+        res.json({ verified: false, status: result.data.status, reference, order: await OrderService.getOrderById(order.id) });
       }
     } catch {
       res.status(400).json({ error: 'Failed to verify payment.' });
@@ -132,11 +113,16 @@ export class PaymentController {
       return;
     }
 
-    const event = req.body;
-    if (event?.event === 'charge.success' && event.data) {
-      applySuccessfulCharge(event.data);
+    try {
+      const event = req.body;
+      if (event?.event === 'charge.success' && event.data) {
+        await applySuccessfulCharge(event.data);
+      }
+      res.status(200).json({ received: true });
+    } catch (err: any) {
+      // A non-200 makes Paystack send the event again later.
+      console.error('[Payment] webhook failed:', err?.message);
+      res.status(500).json({ error: 'Could not process this event.' });
     }
-
-    res.status(200).json({ received: true });
   }
 }

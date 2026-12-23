@@ -13,6 +13,9 @@ export const KITCHEN = {
   lng: num(process.env.KITCHEN_LNG, -0.1818)
 };
 
+/** Furthest straight-line drop-off we accept, in km. */
+export const MAX_DELIVERY_KM = num(process.env.MAX_DELIVERY_KM, 12);
+
 /** A rider position older than this is treated as unknown. */
 export const LOCATION_STALE_MS = 10 * 60 * 1000;
 

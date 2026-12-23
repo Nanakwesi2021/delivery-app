@@ -1,28 +1,21 @@
 import { Request, Response } from 'express';
-import { AuthService, normalizeGhanaPhone, PHONE_EMAIL_DOMAIN } from '../services/AuthService';
+import { AuthService, TooManyAttemptsError, normalizeGhanaPhone, PHONE_EMAIL_DOMAIN } from '../services/AuthService';
 import { OtpService } from '../services/OtpService';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { notify, redeemReferral } from '../services/AccountService';
 
-export class AuthController {
-  static async signupCustomer(req: Request, res: Response): Promise<void> {
-    try {
-      const { name, email, phone, password, defaultAddress } = req.body;
-      const result = await AuthService.registerCustomer({ name, email, phone, password, defaultAddress });
-      res.status(201).json(result);
-    } catch (err: any) {
-      const message = err.message?.includes('already exists') ? err.message : 'Registration failed.';
-      res.status(400).json({ error: message });
-    }
-  }
+/** Told to the person as is; anything else is our fault, not theirs. */
+const isWrongPassword = (err: any) => err?.message === 'Invalid credentials.';
 
-  static async signupDriver(req: Request, res: Response): Promise<void> {
+export class AuthController {
+  /** The applicant is signed in as a customer, so their phone number is already proven. */
+  static async signupDriver(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { name, email, phone, password, vehicleType, vehiclePlate, licenseNumber, ghanaCardNumber, momoNumber } = req.body;
+      const { name, email, password, vehicleType, vehiclePlate, licenseNumber, ghanaCardNumber, momoNumber } = req.body;
       const result = await AuthService.registerDriver({
         name,
         email,
-        phone,
+        phone: req.user!.phone,
         password,
         vehicleType: vehicleType || 'Motorbike (150cc)',
         vehiclePlate,
@@ -42,8 +35,17 @@ export class AuthController {
       const { identifier, password } = req.body;
       const result = await AuthService.login(identifier, password);
       res.json(result);
-    } catch {
-      res.status(401).json({ error: 'Invalid credentials.' });
+    } catch (err) {
+      if (err instanceof TooManyAttemptsError) {
+        res.status(429).json({ error: err.message });
+        return;
+      }
+      if (isWrongPassword(err)) {
+        res.status(401).json({ error: 'Invalid credentials.' });
+        return;
+      }
+      console.error('[Auth] Sign-in failed:', (err as Error)?.message);
+      res.status(503).json({ error: 'Sign-in is not available right now. Please try again in a moment.' });
     }
   }
 
@@ -59,7 +61,7 @@ export class AuthController {
         res.status(result.retryAfter ? 429 : 503).json({ error: result.message, retryAfter: result.retryAfter });
         return;
       }
-      res.json({ success: true, phone, message: result.message, devMode: OtpService.isDevMode() && process.env.NODE_ENV !== 'production' });
+      res.json({ success: true, phone, message: result.message, devMode: OtpService.isDevMode() });
     } catch {
       res.status(500).json({ error: 'Failed to send verification code.' });
     }
@@ -78,12 +80,8 @@ export class AuthController {
         res.status(400).json({ error: result.message });
         return;
       }
-      res.json({ success: true, ...AuthService.loginWithVerifiedPhone(phone) });
+      res.json({ success: true, ...(await AuthService.loginWithVerifiedPhone(phone)) });
     } catch (err: any) {
-      if (err?.message === 'STAFF_ACCOUNT') {
-        res.status(403).json({ error: 'This number belongs to a staff account. Sign in with your password in the staff app.' });
-        return;
-      }
       if (err?.message === 'ACCOUNT_DISABLED') {
         res.status(403).json({ error: 'This account has been disabled. Contact support.' });
         return;
@@ -99,7 +97,7 @@ export class AuthController {
         res.status(401).json({ error: 'Your verification expired. Please request a new code.' });
         return;
       }
-      const result = AuthService.registerCustomerWithPhone({
+      const result = await AuthService.registerCustomerWithPhone({
         phone,
         name: req.body.name,
         email: req.body.email || undefined,
@@ -108,13 +106,13 @@ export class AuthController {
       let referral: { applied: boolean; message?: string } | undefined;
       if (req.body.referralCode) {
         try {
-          redeemReferral(result.user.id, req.body.referralCode);
+          await redeemReferral(result.user.id, req.body.referralCode);
           referral = { applied: true };
         } catch (err: any) {
           referral = { applied: false, message: err?.message };
         }
       }
-      notify(result.user.id, {
+      await notify(result.user.id, {
         kind: 'account',
         title: 'Welcome to FreshBite',
         body: 'Your account is ready. Save your address and allergies in Account so every order arrives right.'
@@ -128,7 +126,7 @@ export class AuthController {
 
   static async updateMe(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const profile = AuthService.updateProfile(req.user!.id, req.body);
+      const profile = await AuthService.updateProfile(req.user!.id, req.body);
       res.json(AuthController.publicProfile(profile));
     } catch (err: any) {
       const message = err?.message?.includes('already exists') ? err.message : 'Could not update your profile.';
@@ -149,7 +147,7 @@ export class AuthController {
         res.status(401).json({ error: 'Authentication required.' });
         return;
       }
-      const userProfile = AuthService.getUserProfile(req.user.id);
+      const userProfile = await AuthService.getUserProfile(req.user.id);
       if (!userProfile) {
         res.status(404).json({ error: 'User not found.' });
         return;

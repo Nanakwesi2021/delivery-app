@@ -51,6 +51,20 @@ const PREF_KEYS: (keyof Preferences)[] = [
   'privacyCheckupAt'
 ];
 
+/** Rebuild saved basket lines from today's menu; drop what is no longer sold. */
+function refreshCart(cart: SelectedCartItem[], menu: Product[]): SelectedCartItem[] {
+  return cart.flatMap((line) => {
+    const product = menu.find((p) => p.id === line.product.id && p.isAvailable);
+    if (!product) return [];
+    const size = product.sizes.find((s) => s.name === line.selectedSize.name) || (product.sizes.length ? null : line.selectedSize);
+    const addons = line.selectedAddons.map((a) => product.addons.find((x) => x.id === a.id));
+    if (!size || addons.some((a) => !a)) return [];
+    const selectedAddons = addons as Product['addons'];
+    const unitPrice = product.price + size.priceDelta + selectedAddons.reduce((s, a) => s + a.price, 0);
+    return [{ ...line, product, selectedSize: size, selectedAddons, unitPrice, lineTotal: unitPrice * line.quantity }];
+  });
+}
+
 /** Blank profile for live mode until the signed-in customer's details load. */
 const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   id: '',
@@ -66,6 +80,8 @@ const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
 };
 
 const LIVE_PROFILE_KEY = 'freshbite_live_customer_prefs';
+const CART_KEY = 'freshbite_live_cart';
+const newCheckoutId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 const EN_ROUTE_KEY = 'freshbite_en_route_orders';
 
 export type AuthStatus = 'checking' | 'signedOut' | 'signedIn';
@@ -310,6 +326,9 @@ interface AppContextType {
   session: SessionUser | null;
   completeSignIn: (result: { user: SessionUser; token: string }) => Promise<void>;
   signOut: () => void;
+  /** Show the server's newest copy of an order. */
+  applyOrder: (order: Order) => void;
+  refreshRider: () => void;
   signInPrompt: boolean;
   requestSignIn: () => void;
   closeSignIn: () => void;
@@ -559,7 +578,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [kitchenNewOrderAlert, setKitchenNewOrderAlert] = useState<boolean>(false);
   const [isOnboarded, setIsOnboarded] = useState<boolean>(true);
 
-  const [cart, setCart] = useState<SelectedCartItem[]>([]);
+  const [cart, setCart] = useState<SelectedCartItem[]>(() => {
+    if (IS_DEMO) return [];
+    try {
+      return JSON.parse(sessionStorage.getItem(CART_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  });
+  // A refresh, or a trip to the payment page, should not empty the basket.
+  useEffect(() => {
+    if (IS_DEMO) return;
+    try {
+      sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
+    } catch {}
+  }, [cart]);
+  // Same id until an order goes through, so a retry on a bad connection cannot order twice.
+  const checkoutId = useRef(newCheckoutId());
   const [appliedPromo, setAppliedPromo] = useState<string>('');
   const [promoDiscount, setPromoDiscount] = useState<number>(0);
   const [activeOrder, setActiveOrderState] = useState<Order | null>(IS_LIVE ? null : orders[0] || null);
@@ -639,11 +674,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     Promise.all([api.getMenu(), api.getConfig()])
       .then(([menu, config]) => {
         setProducts(menu);
+        // Prices and stock may have changed since the basket was filled.
+        setCart((prev) => refreshCart(prev, menu));
         setStoreConfig(config);
         setIsKitchenOnlineState(config.kitchenOpen);
         setMenuStatus('ready');
       })
       .catch(() => setMenuStatus('error'));
+  }, []);
+
+  const refreshRider = useCallback(() => {
+    if (!IS_LIVE) return;
+    api
+      .getDriverStatus()
+      .then((s) =>
+        setDriverProfileState((prev) => ({
+          ...prev,
+          todayEarnings: s.todayEarnings,
+          owedGhs: s.owedGhs,
+          cashHeldGhs: s.cashHeldGhs,
+          totalDeliveries: s.completedDeliveries,
+          momoPayoutPhone: s.momoNumber,
+          driverLicenseNumber: s.licenseNumber
+        }))
+      )
+      .catch(() => undefined);
   }, []);
 
   const applySession = useCallback((user: SessionUser, profile?: any) => {
@@ -669,10 +724,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         phone: user.phone,
         vehicleType: profile?.profile?.vehicle_type || prev.vehicleType,
         vehiclePlate: profile?.profile?.vehicle_plate || prev.vehiclePlate,
-        rating: Number(profile?.profile?.rating) || prev.rating,
+        avatarUrl: profile?.avatar_url || '',
+        momoPayoutPhone: '',
+        driverLicenseNumber: '',
         totalDeliveries: Number(profile?.profile?.completed_deliveries) || 0,
-        todayEarnings: Number(profile?.profile?.today_earnings) || 0
+        todayEarnings: 0
       }));
+      refreshRider();
       setIsDriverOnlineState(Boolean(profile?.profile?.is_online));
     } else if (user.role === 'admin') {
       setAdminProfileState((prev) => ({ ...prev, id: user.id, name: user.name, email: user.email, phone: user.phone }));
@@ -724,8 +782,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
+  /** Leave nothing of this person on a shared phone: addresses, allergies, notes. */
+  const forgetCustomer = () => {
+    setCustomerProfileState(EMPTY_CUSTOMER_PROFILE);
+    try {
+      localStorage.removeItem(LIVE_PROFILE_KEY);
+    } catch {}
+  };
+
   const signOut = useCallback(() => {
+    // Sent with the token before it is dropped.
+    if (IS_LIVE && session?.role === 'driver') api.setDriverOnline(false).catch(() => undefined);
     api.logout();
+    setCart([]);
     setAccount(null);
     setInboxUnread(0);
     setSession(null);
@@ -734,9 +803,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setOrders([]);
       setDriverOffers([]);
       setActiveOrder(null);
-      setCustomerProfileState((prev) => ({ ...prev, id: '', name: '', phone: '', email: '' }));
+      forgetCustomer();
     }
-  }, [setActiveOrder]);
+  }, [setActiveOrder, session]);
 
   const completeSignIn = useCallback(async (result: { user: SessionUser; token: string }) => {
     let profile: any = null;
@@ -756,6 +825,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const unsubscribe = onUnauthorized(() => {
       setSession(null);
       setAuthStatus('signedOut');
+      setOrders([]);
+      setActiveOrder(null);
+      setAccount(null);
+      forgetCustomer();
       showNotice('Your session ended. Please sign in again.', 'info');
     });
     if (!getToken()) return unsubscribe;
@@ -796,13 +869,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       socket.on('connect', () => {
         // Catch up on anything missed while disconnected.
         refreshOrders();
+        if (session.role === 'driver') refreshRider();
+      });
+      socket.on('disconnect', (reason: string) => {
+        // The server closed this session on purpose, e.g. the account was suspended. If it is
+        // still valid, reconnect; if not, the 401 signs this device out.
+        if (reason === 'io server disconnect') api.getMe().then(() => s.connect()).catch(() => undefined);
       });
       socket.on('ORDER_UPDATED', (raw: any) => {
         const order = mapOrder(raw);
         upsertOrder(order);
         if (session.role === 'driver' && order.driver?.id === session.id) {
           setDriverOffers((prev) => prev.filter((o) => o.orderId !== order.id));
+          if (order.status === 'delivered') refreshRider();
         }
+      });
+      socket.on('ORDER_REMOVED', ({ orderId }: { orderId: string }) => {
+        setOrders((prev) => prev.filter((o) => o.id !== orderId));
+        showNotice('Operations gave this delivery to another rider.', 'info');
+      });
+      socket.on('CONFIG_CHANGED', () => {
+        api.getConfig().then(setStoreConfig).catch(() => undefined);
       });
       socket.on('NOTIFICATION', (n: InboxItem) => {
         setInboxUnread((u) => u + 1);
@@ -841,7 +928,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Phones suspend background tabs: refresh when the app comes back.
     const onVisible = () => {
-      if (document.visibilityState === 'visible') refreshOrders();
+      if (document.visibilityState !== 'visible') return;
+      refreshOrders();
+      if (session.role === 'driver') refreshRider();
     };
     document.addEventListener('visibilitychange', onVisible);
 
@@ -1178,8 +1267,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         specialInstructions: details.specialInstructions?.trim() || undefined,
         useWalletCredit: details.useWalletCredit || undefined,
         billToBusiness: details.billToBusiness || undefined,
-        recipient: details.recipient
+        recipient: details.recipient,
+        clientRequestId: checkoutId.current
       });
+      checkoutId.current = newCheckoutId();
       if (details.useWalletCredit || details.billToBusiness) refreshAccount();
       setOrderFor(null);
       upsertOrder(order);
@@ -1514,6 +1605,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         session,
         completeSignIn,
         signOut,
+        applyOrder: upsertOrder,
+        refreshRider,
         signInPrompt,
         requestSignIn,
         closeSignIn,

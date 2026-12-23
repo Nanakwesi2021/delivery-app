@@ -13,12 +13,88 @@ import {
   UserPlus
 } from 'lucide-react';
 import { DriverOnboardingModal } from '../auth/DriverOnboardingModal';
+import { Avatar } from '../common/Avatar';
+import { SignOutButton } from '../common/SignOutButton';
+import { api } from '../../services/api';
 
 interface DriverProfileModalProps {
   onClose: () => void;
 }
 
-export const DriverProfileModal: React.FC<DriverProfileModalProps> = ({ onClose }) => {
+/** Live: what the server knows. Only the payout number can be changed by the rider. */
+const LiveDriverProfile: React.FC<DriverProfileModalProps> = ({ onClose }) => {
+  const { driverProfile, refreshRider, showNotice } = useApp();
+  const [momo, setMomo] = useState(driverProfile.momoPayoutPhone);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api.setPayoutNumber(momo);
+      refreshRider();
+      showNotice('Payout number saved.', 'info');
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save.');
+      setBusy(false);
+    }
+  };
+
+  const facts = [
+    ['Phone', driverProfile.phone],
+    ['Vehicle', [driverProfile.vehicleType, driverProfile.vehiclePlate].filter(Boolean).join(' • ')],
+    ['Licence', driverProfile.driverLicenseNumber || 'Not on file'],
+    ['Deliveries', String(driverProfile.totalDeliveries)]
+  ];
+
+  return (
+    <div className="absolute inset-0 bg-black/80 z-50 flex items-center justify-center p-4 text-white" role="dialog" aria-modal="true" aria-label="Your rider profile">
+      <div className="bg-[#111111] rounded-[20px] max-w-md w-full max-h-full overflow-y-auto p-5 space-y-4 border border-[#2A2A2A]">
+        <div className="flex items-center gap-3">
+          <Avatar name={driverProfile.name} src={driverProfile.avatarUrl} className="w-12 h-12" />
+          <h3 className="flex-1 text-base font-extrabold truncate">{driverProfile.name}</h3>
+          <button type="button" onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-full bg-[#222222] flex items-center justify-center">
+            <X className="w-4 h-4" aria-hidden />
+          </button>
+        </div>
+        <dl className="text-xs divide-y divide-[#222222]">
+          {facts.map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-4 py-2.5">
+              <dt className="text-[#ABABAB]">{k}</dt>
+              <dd className="font-semibold text-right">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <form onSubmit={save} className="space-y-2">
+          <label htmlFor="payout-number" className="block text-xs font-bold">MoMo number we pay you on</label>
+          <input
+            id="payout-number"
+            type="tel"
+            required
+            value={momo}
+            onChange={(e) => setMomo(e.target.value)}
+            placeholder="024 123 4567"
+            className="w-full font-semibold px-3 py-3 rounded-[10px] border border-[#2A2A2A] bg-[#1A1A1A] text-sm"
+          />
+          {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+          <button type="submit" disabled={busy} className="w-full bg-white text-black font-extrabold py-3 rounded-[12px] text-sm disabled:opacity-50">Save number</button>
+        </form>
+        <p className="text-[11px] text-[#ABABAB]">To change your name, vehicle or licence, contact operations.</p>
+        <SignOutButton label="Sign out" className="w-full py-3 rounded-[12px] bg-white/5 text-sm font-bold" />
+      </div>
+    </div>
+  );
+};
+
+export const DriverProfileModal: React.FC<DriverProfileModalProps> = (props) => {
+  const { isDemo } = useApp();
+  return isDemo ? <DemoDriverProfile {...props} /> : <LiveDriverProfile {...props} />;
+};
+
+const DemoDriverProfile: React.FC<DriverProfileModalProps> = ({ onClose }) => {
   const { driverProfile, updateDriverProfile } = useApp();
   const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
 

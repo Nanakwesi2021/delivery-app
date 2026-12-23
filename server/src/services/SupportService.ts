@@ -1,6 +1,6 @@
 import crypto from 'crypto';
-import { collections, db } from '../database/db';
-import { io } from '../realtime';
+import { insert, many, one, orderRow, patch, tx } from '../database/db';
+import { emit } from '../realtime';
 import { AccountError, notify } from './AccountService';
 
 export const SUPPORT_CATEGORIES = ['order', 'payment', 'safety', 'account', 'business', 'rider', 'other'] as const;
@@ -42,91 +42,108 @@ function toTicket(t: any) {
   };
 }
 
+const at = () => new Date().toISOString();
+const ticketRow = (id: string) => one('SELECT * FROM support_tickets WHERE id = $1', [id]);
+
 export class SupportService {
   static create(
     user: { id: string; name: string; phone: string },
     data: { category: SupportCategory; subject: string; message: string; orderId?: string }
   ) {
-    let orderNumber: string | null = null;
-    if (data.orderId) {
-      const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(data.orderId) as any;
-      if (!order || order.customer_id !== user.id) throw new AccountError('Order not found.', 404);
-      orderNumber = order.order_number;
-    }
-    const open = collections.list<any>('support_tickets', (t) => t.user_id === user.id && t.status !== 'closed');
-    if (open.length >= 10) throw new AccountError('You have 10 open requests. Please wait for a reply before sending more.', 429);
+    return tx(async () => {
+      let orderNumber: string | null = null;
+      if (data.orderId) {
+        const order = await orderRow(data.orderId);
+        if (!order || order.customer_id !== user.id) throw new AccountError('Order not found.', 404);
+        orderNumber = order.order_number;
+      }
+      const { open } = await one(`SELECT count(*) AS open FROM support_tickets WHERE user_id = $1 AND status <> 'closed'`, [user.id]);
+      if (open >= 10) throw new AccountError('You have 10 open requests. Please wait for a reply before sending more.', 429);
 
-    const at = new Date().toISOString();
-    const row = collections.insert('support_tickets', {
-      id: `tkt_${crypto.randomUUID()}`,
-      reference: `HELP-${crypto.randomInt(10000, 100000)}`,
-      user_id: user.id,
-      user_name: user.name,
-      user_phone: user.phone,
-      category: data.category,
-      subject: data.subject.trim(),
-      order_id: data.orderId || null,
-      order_number: orderNumber,
-      status: 'open',
-      messages: [{ from: 'customer', body: data.message.trim(), at }],
-      created_at: at,
-      updated_at: at
+      const now = at();
+      const ticket = toTicket(
+        await insert('support_tickets', {
+          id: `tkt_${crypto.randomUUID()}`,
+          reference: `HELP-${crypto.randomInt(1000000, 10000000)}`,
+          user_id: user.id,
+          user_name: user.name,
+          user_phone: user.phone,
+          category: data.category,
+          subject: data.subject.trim(),
+          order_id: data.orderId || null,
+          order_number: orderNumber,
+          status: 'open',
+          messages: [{ from: 'customer', body: data.message.trim(), at: now }],
+          created_at: now,
+          updated_at: now
+        })
+      );
+      emit('room:admin', 'SUPPORT_TICKET', ticket);
+      return ticket;
     });
-    const ticket = toTicket(row);
-    if (io) io.to('room:admin').emit('SUPPORT_TICKET', ticket);
-    return ticket;
   }
 
-  static listForUser(userId: string) {
-    return collections
-      .list<any>('support_tickets', (t) => t.user_id === userId)
-      .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
-      .map(toTicket);
+  static async listForUser(userId: string) {
+    return (await many('SELECT * FROM support_tickets WHERE user_id = $1 ORDER BY updated_at DESC', [userId])).map(toTicket);
   }
 
-  static listAll(status?: string) {
-    return collections
-      .list<any>('support_tickets', (t) => !status || t.status === status)
-      .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
-      .map(toTicket);
+  /** Everything still open, plus the latest 300 closed. */
+  static async listAll(status?: string) {
+    return (
+      await many(
+        `SELECT * FROM support_tickets
+         WHERE ($1::text IS NULL OR status = $1::text)
+           AND (status <> 'closed' OR id IN (SELECT id FROM support_tickets WHERE status = 'closed' ORDER BY updated_at DESC LIMIT 300))
+         ORDER BY updated_at DESC`,
+        [status ?? null]
+      )
+    ).map(toTicket);
   }
 
   static addCustomerMessage(userId: string, ticketId: string, body: string) {
-    const t = collections.find<any>('support_tickets', (x) => x.id === ticketId && x.user_id === userId);
-    if (!t) throw new AccountError('Request not found.', 404);
-    const at = new Date().toISOString();
-    const row = collections.update<any>('support_tickets', ticketId, {
-      messages: [...(t.messages || []), { from: 'customer', body: body.trim(), at }],
-      status: 'open',
-      updated_at: at
+    return tx(async () => {
+      const t = await ticketRow(ticketId);
+      if (!t || t.user_id !== userId) throw new AccountError('Request not found.', 404);
+      const now = at();
+      const ticket = toTicket(
+        await patch('support_tickets', ticketId, {
+          messages: [...(t.messages || []), { from: 'customer', body: body.trim(), at: now }],
+          status: 'open',
+          updated_at: now
+        })
+      );
+      emit('room:admin', 'SUPPORT_TICKET', ticket);
+      return ticket;
     });
-    const ticket = toTicket(row);
-    if (io) io.to('room:admin').emit('SUPPORT_TICKET', ticket);
-    return ticket;
   }
 
   static reply(ticketId: string, staff: { name: string }, body: string, close = false) {
-    const t = collections.find<any>('support_tickets', (x) => x.id === ticketId);
-    if (!t) throw new AccountError('Request not found.', 404);
-    const at = new Date().toISOString();
-    const row = collections.update<any>('support_tickets', ticketId, {
-      messages: [...(t.messages || []), { from: 'support', name: staff.name, body: body.trim(), at }],
-      status: close ? 'closed' : 'answered',
-      updated_at: at
+    return tx(async () => {
+      const t = await ticketRow(ticketId);
+      if (!t) throw new AccountError('Request not found.', 404);
+      const now = at();
+      const row = await patch('support_tickets', ticketId, {
+        messages: [...(t.messages || []), { from: 'support', name: staff.name, body: body.trim(), at: now }],
+        status: close ? 'closed' : 'answered',
+        updated_at: now
+      });
+      await notify(t.user_id, {
+        kind: 'support',
+        title: `Reply on ${t.reference}`,
+        body: body.trim().slice(0, 240)
+      });
+      const ticket = toTicket(row);
+      emit(`room:customer_${t.user_id}`, 'SUPPORT_TICKET', ticket);
+      return ticket;
     });
-    notify(t.user_id, {
-      kind: 'support',
-      title: `Reply on ${t.reference}`,
-      body: body.trim().slice(0, 240)
-    });
-    const ticket = toTicket(row);
-    if (io) io.to(`room:customer_${t.user_id}`).emit('SUPPORT_TICKET', ticket);
-    return ticket;
   }
 
-  static setStatus(ticketId: string, status: 'open' | 'closed', byUserId?: string) {
-    const t = collections.find<any>('support_tickets', (x) => x.id === ticketId && (!byUserId || x.user_id === byUserId));
-    if (!t) throw new AccountError('Request not found.', 404);
-    return toTicket(collections.update<any>('support_tickets', ticketId, { status, updated_at: new Date().toISOString() }));
+  static async setStatus(ticketId: string, status: 'open' | 'closed', byUserId?: string) {
+    const row = await one(
+      'UPDATE support_tickets SET status = $2, updated_at = now() WHERE id = $1 AND ($3::text IS NULL OR user_id = $3::text) RETURNING *',
+      [ticketId, status, byUserId ?? null]
+    );
+    if (!row) throw new AccountError('Request not found.', 404);
+    return toTicket(row);
   }
 }

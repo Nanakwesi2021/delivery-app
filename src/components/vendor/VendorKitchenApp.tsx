@@ -1,8 +1,27 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ChefHat, Flame, Bell, CheckSquare, Square, Check, X, Clock, Volume2, AlertCircle } from 'lucide-react';
 import { Order } from '../../types';
+import { playChime } from '../../utils/chime';
+import { SignOutButton } from '../common/SignOutButton';
 import { ChefProfileModal } from './ChefProfileModal';
+
+/** Allergies and requests. Shown on the ticket at every step, not only when it arrives. */
+const TicketNotes: React.FC<{ order: Order }> = ({ order }) => {
+  if (!order.specialInstructions) return null;
+  const allergy = /allerg|diet/i.test(order.specialInstructions);
+  return (
+    <div
+      role="note"
+      className={`p-3 rounded-[12px] text-[13px] font-semibold flex gap-2 ${
+        allergy ? 'bg-red-50 border-2 border-red-500 text-red-900' : 'bg-amber-50 border border-amber-300 text-amber-950'
+      }`}
+    >
+      <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+      <span className="break-words min-w-0">{order.specialInstructions}</span>
+    </div>
+  );
+};
 
 export const VendorKitchenApp: React.FC = () => {
   const {
@@ -13,15 +32,34 @@ export const VendorKitchenApp: React.FC = () => {
     setIsKitchenOnline,
     kitchenNewOrderAlert,
     dismissKitchenAlert,
-    chefProfile
+    chefProfile,
+    isDemo
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'new' | 'preparing' | 'ready'>('preparing');
+  const [activeTab, setActiveTab] = useState<'new' | 'preparing' | 'ready'>(isDemo ? 'preparing' : 'new');
   const [showChefProfile, setShowChefProfile] = useState<boolean>(false);
 
   const newOrders = orders.filter((o) => o.status === 'pending');
   const preparingOrders = orders.filter((o) => o.status === 'preparing' || o.status === 'accepted');
   const readyOrders = orders.filter((o) => o.status === 'ready' || o.status === 'picked_up');
+
+  // Keep ringing until somebody accepts: a missed ticket is a hungry customer.
+  const waiting = newOrders.length;
+  useEffect(() => {
+    if (isDemo || !waiting || !chefProfile.soundAlertsEnabled) return;
+    playChime();
+    const t = setInterval(playChime, 15_000);
+    return () => clearInterval(t);
+  }, [isDemo, waiting, chefProfile.soundAlertsEnabled]);
+
+  const prepTimes = orders.filter((o) => o.acceptedAt && o.readyAt).map((o) => (o.readyAt! - o.acceptedAt!) / 60000);
+  const averagePrep = isDemo ? '14.5 mins' : prepTimes.length ? `${(prepTimes.reduce((a, b) => a + b, 0) / prepTimes.length).toFixed(0)} min` : '—';
+
+  const cancelTicket = (order: Order) => {
+    if (window.confirm(`Cancel order ${order.orderNumber}? The customer is told straight away${order.paymentStatus === 'paid' ? ' and operations refund them' : ''}.`)) {
+      updateOrderStatus(order.id, 'declined');
+    }
+  };
 
   const formatPrepTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -80,6 +118,7 @@ export const VendorKitchenApp: React.FC = () => {
             <span className="sm:hidden">{isKitchenOnline ? 'Open' : 'Paused'}</span>
             <span className="hidden sm:inline">{isKitchenOnline ? 'Kitchen Accepting Orders' : 'Kitchen Paused'}</span>
           </button>
+          <SignOutButton className="w-10 h-10 rounded-full bg-black/[0.05] text-black" />
         </div>
       </div>
 
@@ -143,7 +182,7 @@ export const VendorKitchenApp: React.FC = () => {
         </div>
 
         <div className="text-[11px] text-[#6E6E73] font-medium hidden sm:block">
-          Average Prep SLA: <strong>14.5 mins</strong>
+          Average prep time: <strong>{averagePrep}</strong>
         </div>
       </div>
 
@@ -182,13 +221,18 @@ export const VendorKitchenApp: React.FC = () => {
                   ))}
                 </div>
 
-                {order.specialInstructions && (
-                  <div className="p-2.5 rounded-[12px] bg-black/[0.03] text-[11px] text-[#0B0B0C]">
-                    <strong>Note:</strong> {order.specialInstructions}
-                  </div>
-                )}
+                <TicketNotes order={order} />
 
                 <div className="flex gap-2 pt-2">
+                  {!isDemo && (
+                    <button
+                      type="button"
+                      onClick={() => cancelTicket(order)}
+                      className="shrink-0 px-4 rounded-[16px] bg-red-50 text-red-700 text-xs font-bold apple-press"
+                    >
+                      Can't make it
+                    </button>
+                  )}
                   <button
                     onClick={() => updateOrderStatus(order.id, 'preparing')}
                     className="w-full bg-black text-white font-extrabold py-3.5 rounded-[16px] text-xs shadow-md apple-press hover:bg-neutral-800"
@@ -245,6 +289,8 @@ export const VendorKitchenApp: React.FC = () => {
                       </div>
                     </div>
 
+                    <TicketNotes order={order} />
+
                     {/* Interactive Item Prep Checklist */}
                     <div className="space-y-2">
                       <span className="text-[10px] font-extrabold text-[#6E6E73] uppercase tracking-wider block">
@@ -276,6 +322,9 @@ export const VendorKitchenApp: React.FC = () => {
                               {item.addons.length > 0 && (
                                 <p className="text-[10px] opacity-75">{item.addons.join(', ')}</p>
                               )}
+                              {order.items[idx]?.specialInstructions && (
+                                <p className="text-xs font-bold text-red-700">{order.items[idx].specialInstructions}</p>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -297,6 +346,11 @@ export const VendorKitchenApp: React.FC = () => {
                       {allChecked ? 'All Prepped • Mark Ready for Driver' : 'Mark Ready for Pickup'}
                     </span>
                   </button>
+                  {!isDemo && (
+                    <button type="button" onClick={() => cancelTicket(order)} className="w-full text-xs font-bold text-red-700 min-h-[36px]">
+                      Can't make this order
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -321,13 +375,14 @@ export const VendorKitchenApp: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-black text-[#0B0B0C]">#{order.orderNumber}</span>
                     <span className="text-[10px] font-bold bg-[#34C759]/15 text-black px-2 py-0.5 rounded-full">
-                      {order.status === 'picked_up' ? 'Picked up by Driver' : 'Awaiting Driver'}
+                      {order.status === 'picked_up' ? 'Picked up' : order.driver && !isDemo ? `${order.driver.name} is collecting` : 'Finding a rider'}
                     </span>
                   </div>
                   <p className="text-xs text-[#6E6E73] mt-0.5">{order.customerName} • {order.deliveryAddress.street}</p>
+                  {order.status !== 'picked_up' && <div className="mt-2"><TicketNotes order={order} /></div>}
                 </div>
 
-                <div className="text-right">
+                <div className="text-right shrink-0 pl-3">
                   <span className="text-xs font-bold text-black font-mono">
                     GHS {order.total.toFixed(2)}
                   </span>

@@ -5,23 +5,34 @@ export interface AuthenticatedRequest extends Request {
   user?: UserPayload;
 }
 
-export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+/** Express does not catch a failed promise by itself: this passes it to the error handler. */
+export const wrap =
+  (fn: (req: AuthenticatedRequest, res: Response, next: NextFunction) => unknown) =>
+  async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      await fn(req, res, next);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+export const requireAuth = wrap(async (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
   }
 
-  const token = authHeader.split(' ')[1];
-  const payload = AuthService.verifyToken(token);
-  if (!payload) {
+  // Checked against the database each time, so suspending or deleting someone works at once.
+  const user = await AuthService.authenticate(authHeader.split(' ')[1]);
+  if (!user) {
     res.status(401).json({ error: 'Invalid or expired token.' });
     return;
   }
 
-  req.user = payload;
+  req.user = user;
   next();
-}
+});
 
 export function requireRole(...roles: string[]) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {

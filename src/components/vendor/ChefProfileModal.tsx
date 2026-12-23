@@ -7,7 +7,11 @@ interface ChefProfileModalProps {
 }
 
 export const ChefProfileModal: React.FC<ChefProfileModalProps> = ({ onClose }) => {
-  const { chefProfile, updateChefProfile } = useApp();
+  const { chefProfile, updateChefProfile, isDemo, orders } = useApp();
+  const today = new Date().toDateString();
+  const preparedToday = isDemo
+    ? chefProfile.ordersCookedToday
+    : orders.filter((o) => o.readyAt && new Date(o.readyAt).toDateString() === today).length;
 
   const [name, setName] = useState<string>(chefProfile.name);
   const [station, setStation] = useState<string>(chefProfile.station);
@@ -46,6 +50,8 @@ export const ChefProfileModal: React.FC<ChefProfileModalProps> = ({ onClose }) =
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close"
             onClick={onClose}
             className="w-7 h-7 rounded-full bg-[#F6F6F6] flex items-center justify-center text-black hover:bg-[#EAEAEA]"
           >
@@ -69,7 +75,7 @@ export const ChefProfileModal: React.FC<ChefProfileModalProps> = ({ onClose }) =
             </div>
             <p className="text-[11px] text-[#545454]">{chefProfile.shiftHours}</p>
             <span className="text-[10px] text-[#06C167] font-semibold flex items-center gap-0.5 mt-0.5">
-              <Flame className="w-3 h-3" /> {chefProfile.ordersCookedToday} orders prepared today
+              <Flame className="w-3 h-3" /> {preparedToday} orders prepared today
             </span>
           </div>
         </div>
@@ -114,10 +120,14 @@ export const ChefProfileModal: React.FC<ChefProfileModalProps> = ({ onClose }) =
               <Volume2 className="w-4 h-4 text-black" />
               <div>
                 <p className="font-bold text-[#000000]">Audio Order Chime Alert</p>
-                <p className="text-[10px] text-[#545454]">Plays sound when new order arrives</p>
+                <p className="text-[10px] text-[#545454]">Rings until a new order is accepted</p>
               </div>
             </div>
             <button
+              type="button"
+              role="switch"
+              aria-checked={soundEnabled}
+              aria-label="Sound for new orders"
               onClick={() => setSoundEnabled(!soundEnabled)}
               className={`w-10 h-6 rounded-full transition-colors flex items-center px-1 ${
                 soundEnabled ? 'bg-black' : 'bg-[#ABABAB]'
@@ -131,8 +141,8 @@ export const ChefProfileModal: React.FC<ChefProfileModalProps> = ({ onClose }) =
             </button>
           </div>
 
-          {/* Thermal Ticket Printer Toggle */}
-          <div className="flex items-center justify-between p-3 rounded-[8px] bg-[#F6F6F6] border border-[#F0F0F0]">
+          {/* Thermal ticket printer: no printer is connected yet, so only the demo shows it */}
+          {isDemo && <div className="flex items-center justify-between p-3 rounded-[8px] bg-[#F6F6F6] border border-[#F0F0F0]">
             <div className="flex items-center gap-2">
               <Printer className="w-4 h-4 text-black" />
               <div>
@@ -152,7 +162,7 @@ export const ChefProfileModal: React.FC<ChefProfileModalProps> = ({ onClose }) =
                 }`}
               />
             </button>
-          </div>
+          </div>}
         </div>
 
         {/* Save CTA */}

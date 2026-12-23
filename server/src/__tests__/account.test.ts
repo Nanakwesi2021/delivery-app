@@ -9,28 +9,28 @@ const kitchen = { id: 'usr_chef_01', role: 'kitchen' };
 const address = { street: 'House 14, Oxford Street, Osu', city: 'Accra' };
 const rand = () => String(Math.floor(200000000 + Math.random() * 99999999)).slice(0, 8);
 
-function newCustomer(name: string) {
-  const { user } = AuthService.registerCustomerWithPhone({ phone: `+2332${rand()}`, name });
+async function newCustomer(name: string) {
+  const { user } = await AuthService.registerCustomerWithPhone({ phone: `+2332${rand()}`, name });
   return user;
 }
 
-beforeAll(() => {
-  initDatabase();
-  setSetting('kitchen_open', true);
+beforeAll(async () => {
+  await initDatabase();
+  await setSetting('kitchen_open', true);
 });
 
 describe('referrals and wallet', () => {
-  it('credits the friend on sign-up and the referrer on first delivery', () => {
-    const ama = newCustomer('Ama Referrer');
-    const kofi = newCustomer('Kofi Friend');
-    const code = Account.getReferralCode(ama.id, ama.name);
+  it('credits the friend on sign-up and the referrer on first delivery', async () => {
+    const ama = await newCustomer('Ama Referrer');
+    const kofi = await newCustomer('Kofi Friend');
+    const code = await Account.getReferralCode(ama.id, ama.name);
 
-    expect(() => Account.redeemReferral(ama.id, code)).toThrow(/own/);
-    Account.redeemReferral(kofi.id, code.toLowerCase());
-    expect(Account.walletBalance(kofi.id)).toBe(15);
-    expect(() => Account.redeemReferral(kofi.id, code)).toThrow(/already/);
+    await expect(Account.redeemReferral(ama.id, code)).rejects.toThrow(/own/);
+    await Account.redeemReferral(kofi.id, code.toLowerCase());
+    expect(await Account.walletBalance(kofi.id)).toBe(15);
+    await expect(Account.redeemReferral(kofi.id, code)).rejects.toThrow(/already/);
 
-    const order = OrderService.createOrder(kofi, {
+    const order = await OrderService.createOrder(kofi, {
       items: [{ productId: 'prod-1', quantity: 1 }],
       paymentMethod: 'cash',
       deliveryAddress: address,
@@ -39,23 +39,23 @@ describe('referrals and wallet', () => {
     // prod-1 GHS 45 + GHS 10 delivery - GHS 15 cash
     expect(order.total).toBe(40);
     expect(order.walletApplied).toBe(15);
-    expect(Account.walletBalance(kofi.id)).toBe(0);
+    expect(await Account.walletBalance(kofi.id)).toBe(0);
 
-    for (const s of ['accepted', 'preparing', 'ready']) OrderService.updateOrderStatus(order.id, s, kitchen);
-    OrderService.updateOrderStatus(order.id, 'picked_up', { id: 'admin', role: 'admin' });
-    OrderService.updateOrderStatus(order.id, 'delivered', { id: 'admin', role: 'admin' });
+    for (const s of ['accepted', 'preparing', 'ready']) await OrderService.updateOrderStatus(order.id, s, kitchen);
+    await OrderService.updateOrderStatus(order.id, 'picked_up', { id: 'admin', role: 'admin' });
+    await OrderService.updateOrderStatus(order.id, 'delivered', { id: 'admin', role: 'admin' });
 
-    expect(Account.walletBalance(ama.id)).toBe(25);
-    expect(Account.getReferralSummary(ama.id, ama.name)).toMatchObject({ joined: 1, completed: 1, earned: 25 });
+    expect(await Account.walletBalance(ama.id)).toBe(25);
+    expect(await Account.getReferralSummary(ama.id, ama.name)).toMatchObject({ joined: 1, completed: 1, earned: 25 });
     // Only once.
-    Account.rewardReferrerIfDue(kofi.id);
-    expect(Account.walletBalance(ama.id)).toBe(25);
+    await Account.rewardReferrerIfDue(kofi.id);
+    expect(await Account.walletBalance(ama.id)).toBe(25);
   });
 
-  it('refunds FreshBite Cash when an order is cancelled', () => {
-    const c = newCustomer('Refund Test');
-    Account.addWalletEntry(c.id, 100, 'adjustment', 'Test credit');
-    const order = OrderService.createOrder(c, {
+  it('refunds FreshBite Cash when an order is cancelled', async () => {
+    const c = await newCustomer('Refund Test');
+    await Account.addWalletEntry(c.id, 100, 'adjustment', 'Test credit');
+    const order = await OrderService.createOrder(c, {
       items: [{ productId: 'prod-1', quantity: 1 }],
       paymentMethod: 'momo',
       deliveryAddress: address,
@@ -63,26 +63,24 @@ describe('referrals and wallet', () => {
     });
     expect(order.total).toBe(0);
     expect(order.paymentStatus).toBe('paid');
-    expect(Account.walletBalance(c.id)).toBe(45);
+    expect(await Account.walletBalance(c.id)).toBe(45);
 
-    OrderService.updateOrderStatus(order.id, 'cancelled', { id: c.id, role: 'customer' });
-    expect(Account.walletBalance(c.id)).toBe(100);
+    await OrderService.updateOrderStatus(order.id, 'cancelled', { id: c.id, role: 'customer' });
+    expect(await Account.walletBalance(c.id)).toBe(100);
     // Idempotent.
-    Account.refundWalletForOrder(c.id, order.id, order.orderNumber);
-    expect(Account.walletBalance(c.id)).toBe(100);
+    await Account.refundWalletForOrder(c.id, order.id, order.orderNumber);
+    expect(await Account.walletBalance(c.id)).toBe(100);
   });
 });
 
 describe('orders use account details', () => {
-  it('passes allergies to the kitchen and puts the business on the receipt', () => {
-    const c = newCustomer('Business Buyer');
-    Account.updatePreferences(c.id, { dietaryNotes: 'No peanuts', cutleryPreference: false });
-    expect(() =>
-      OrderService.createOrder(c, { items: [{ productId: 'prod-1', quantity: 1 }], paymentMethod: 'cash', deliveryAddress: address, billToBusiness: true })
-    ).toThrow(/business profile/);
+  it('passes allergies to the kitchen and puts the business on the receipt', async () => {
+    const c = await newCustomer('Business Buyer');
+    await Account.updatePreferences(c.id, { dietaryNotes: 'No peanuts', cutleryPreference: false });
+    await expect(OrderService.createOrder(c, { items: [{ productId: 'prod-1', quantity: 1 }], paymentMethod: 'cash', deliveryAddress: address, billToBusiness: true })).rejects.toThrow(/business profile/);
 
-    Account.setBusiness(c.id, { companyName: 'Acme Ghana Ltd', tin: 'C0012345678', workEmail: '', billingAddress: '' });
-    const order = OrderService.createOrder(c, {
+    await Account.setBusiness(c.id, { companyName: 'Acme Ghana Ltd', tin: 'C0012345678', workEmail: '', billingAddress: '' });
+    const order = await OrderService.createOrder(c, {
       items: [{ productId: 'prod-1', quantity: 1 }],
       paymentMethod: 'cash',
       deliveryAddress: address,
@@ -97,51 +95,51 @@ describe('orders use account details', () => {
     expect(order.recipient).toEqual({ name: 'Mum', phone: '+233244111222' });
   });
 
-  it('sends order updates to the inbox', () => {
-    const c = newCustomer('Inbox Test');
-    const before = Account.unreadCount(c.id);
-    const order = OrderService.createOrder(c, { items: [{ productId: 'prod-1', quantity: 1 }], paymentMethod: 'cash', deliveryAddress: address });
-    OrderService.updateOrderStatus(order.id, 'accepted', kitchen);
-    expect(Account.unreadCount(c.id)).toBe(before + 1);
-    expect(Account.listNotifications(c.id)[0].title).toBe('Order confirmed');
-    expect(Account.markNotificationsRead(c.id)).toBe(0);
+  it('sends order updates to the inbox', async () => {
+    const c = await newCustomer('Inbox Test');
+    const before = await Account.unreadCount(c.id);
+    const order = await OrderService.createOrder(c, { items: [{ productId: 'prod-1', quantity: 1 }], paymentMethod: 'cash', deliveryAddress: address });
+    await OrderService.updateOrderStatus(order.id, 'accepted', kitchen);
+    expect(await Account.unreadCount(c.id)).toBe(before + 1);
+    expect((await Account.listNotifications(c.id))[0].title).toBe('Order confirmed');
+    expect(await Account.markNotificationsRead(c.id)).toBe(0);
   });
 });
 
 describe('people, groups and help', () => {
-  it('keeps contacts and groups private to their owner', () => {
-    const a = newCustomer('Owner A');
-    const b = newCustomer('Owner B');
-    const mum = Account.addContact(a.id, { name: 'Mum', phone: '0244 111 222' });
+  it('keeps contacts and groups private to their owner', async () => {
+    const a = await newCustomer('Owner A');
+    const b = await newCustomer('Owner B');
+    const mum = await Account.addContact(a.id, { name: 'Mum', phone: '0244 111 222' });
     expect(mum.phone).toBe('+233244111222');
-    expect(() => Account.addContact(a.id, { name: 'Dup', phone: '+233244111222' })).toThrow(/already/);
-    expect(() => Account.addContact(a.id, { name: 'Bad', phone: '123' })).toThrow(/valid/);
+    await expect(Account.addContact(a.id, { name: 'Dup', phone: '+233244111222' })).rejects.toThrow(/already/);
+    await expect(Account.addContact(a.id, { name: 'Bad', phone: '123' })).rejects.toThrow(/valid/);
 
-    const group = Account.createGroup(a.id, { name: 'Family', memberIds: [mum.id] });
-    expect(() => Account.createGroup(b.id, { name: 'Steal', memberIds: [mum.id] })).toThrow(/not in your People/);
-    expect(() => Account.updateContact(b.id, mum.id, { name: 'x' })).toThrow(/not found/);
+    const group = await Account.createGroup(a.id, { name: 'Family', memberIds: [mum.id] });
+    await expect(Account.createGroup(b.id, { name: 'Steal', memberIds: [mum.id] })).rejects.toThrow(/not in your People/);
+    await expect(Account.updateContact(b.id, mum.id, { name: 'x' })).rejects.toThrow(/not found/);
 
-    Account.removeContact(a.id, mum.id);
-    expect(Account.listGroups(a.id).find((g) => g.id === group.id)?.memberIds).toEqual([]);
+    await Account.removeContact(a.id, mum.id);
+    expect((await Account.listGroups(a.id)).find((g) => g.id === group.id)?.memberIds).toEqual([]);
   });
 
-  it('lets support reply and notifies the customer', () => {
-    const c = newCustomer('Help Seeker');
-    const t = SupportService.create(c, { category: 'order', subject: 'Missing drink', message: 'My drink was not in the bag.' });
+  it('lets support reply and notifies the customer', async () => {
+    const c = await newCustomer('Help Seeker');
+    const t = await SupportService.create(c, { category: 'order', subject: 'Missing drink', message: 'My drink was not in the bag.' });
     expect(t.status).toBe('open');
     expect(t.reference).toMatch(/^HELP-/);
-    const replied = SupportService.reply(t.id, { name: 'Ops' }, 'Sorry! A refund is on the way.');
+    const replied = await SupportService.reply(t.id, { name: 'Ops' }, 'Sorry! A refund is on the way.');
     expect(replied.status).toBe('answered');
-    expect(Account.listNotifications(c.id)[0].kind).toBe('support');
-    expect(() => SupportService.addCustomerMessage('someone_else', t.id, 'hi')).toThrow(/not found/);
+    expect((await Account.listNotifications(c.id))[0].kind).toBe('support');
+    await expect(SupportService.addCustomerMessage('someone_else', t.id, 'hi')).rejects.toThrow(/not found/);
   });
 
-  it('removes account data on deletion', () => {
-    const c = newCustomer('Leaving');
-    Account.addContact(c.id, { name: 'Friend', phone: '0201234567' });
-    Account.addWalletEntry(c.id, 5, 'adjustment', 'x');
-    Account.deleteAccountData(c.id);
-    expect(Account.listContacts(c.id)).toEqual([]);
-    expect(Account.walletBalance(c.id)).toBe(0);
+  it('removes account data on deletion', async () => {
+    const c = await newCustomer('Leaving');
+    await Account.addContact(c.id, { name: 'Friend', phone: '0201234567' });
+    await Account.addWalletEntry(c.id, 5, 'adjustment', 'x');
+    await Account.deleteAccountData(c.id);
+    expect(await Account.listContacts(c.id)).toEqual([]);
+    expect(await Account.walletBalance(c.id)).toBe(0);
   });
 });

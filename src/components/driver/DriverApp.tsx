@@ -23,6 +23,7 @@ import {
 import { DriverJobOffer } from '../../types';
 import { DriverProfileModal } from './DriverProfileModal';
 import { InAppCallModal } from '../common/InAppCallModal';
+import { Avatar } from '../common/Avatar';
 import { RiderLiveMap } from './RiderLiveMap';
 import { DEFAULT_KITCHEN } from '../../config/map';
 import { distanceKm } from '../../services/geo';
@@ -473,11 +474,7 @@ export const DriverApp: React.FC = () => {
               className="apple-glass-dark rounded-[22px] px-3 py-2 flex items-center gap-2.5 flex-1 min-w-0 text-left border border-white/15 shadow-2xl apple-press"
             >
               <div className="relative shrink-0">
-                <img
-                  src={driverProfile.avatarUrl}
-                  alt={driverProfile.name}
-                  className="w-10 h-10 rounded-full object-cover border border-white/25"
-                />
+                <Avatar name={driverProfile.name} src={driverProfile.avatarUrl} className="w-10 h-10 border border-white/25" />
                 <span
                   className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#050507] ${
                     isDriverOnline ? 'bg-[#34C759]' : 'bg-[#8E8E93]'
@@ -489,9 +486,11 @@ export const DriverApp: React.FC = () => {
                   <h3 className="text-xs font-extrabold text-white tracking-tight truncate">
                     {driverProfile.name}
                   </h3>
-                  <span className="text-[9px] font-black bg-[#34C759]/20 text-[#34C759] px-1.5 py-0.5 rounded-full border border-[#34C759]/30 shrink-0">
-                    Pro ★ 4.95
-                  </span>
+                  {isDemo && (
+                    <span className="text-[9px] font-black bg-[#34C759]/20 text-[#34C759] px-1.5 py-0.5 rounded-full border border-[#34C759]/30 shrink-0">
+                      Pro ★ 4.95
+                    </span>
+                  )}
                 </div>
                 <p className="text-[10px] text-white/60 truncate mt-0.5">
                   {driverProfile.vehicleType} • {driverProfile.vehiclePlate}
@@ -565,6 +564,10 @@ export const DriverApp: React.FC = () => {
             <div className="apple-glass-dark rounded-[24px] p-3.5 border border-white/15 shadow-2xl flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isDriverOnline}
+                  aria-label="Online for deliveries"
                   onClick={() => setIsDriverOnline(!isDriverOnline)}
                   className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 apple-press shadow-md ${
                     isDriverOnline
@@ -593,9 +596,11 @@ export const DriverApp: React.FC = () => {
                 </div>
               </div>
 
-              <span className="text-xs font-bold text-white/80 bg-white/5 px-2.5 py-1 rounded-full border border-white/10">
-                {driverProfile.rating} ★
-              </span>
+              {isDemo && (
+                <span className="text-xs font-bold text-white/80 bg-white/5 px-2.5 py-1 rounded-full border border-white/10">
+                  {driverProfile.rating} ★
+                </span>
+              )}
             </div>
 
             {/* Today Earnings Card */}
@@ -603,15 +608,21 @@ export const DriverApp: React.FC = () => {
               <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
                 <div>
                   <span className="text-[10px] text-white/60 font-semibold uppercase tracking-wider block">
-                    Today's Settled Payout
+                    {isDemo ? "Today's Settled Payout" : 'Earned today'}
                   </span>
                   <span className="text-xl font-black text-white">
                     GHS {isDemo && driverProfile.todayEarnings <= 0 ? '184.50' : driverProfile.todayEarnings.toFixed(2)}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 bg-[#34C759]/15 text-[#34C759] px-2.5 py-1 rounded-full border border-[#34C759]/30 text-[10px] font-extrabold">
-                  <span>Auto-MoMo Settled</span>
-                  <ArrowUpRight className="w-3 h-3" />
+                  {isDemo ? (
+                    <>
+                      <span>Auto-MoMo Settled</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </>
+                  ) : (
+                    <span>GHS {(driverProfile.owedGhs || 0).toFixed(2)} to be paid</span>
+                  )}
                 </div>
               </div>
 
@@ -628,8 +639,8 @@ export const DriverApp: React.FC = () => {
                 </div>
                 <div className="p-2.5 bg-white/5 rounded-[14px] border border-white/5">
                   <Award className="w-4 h-4 mx-auto mb-1 text-amber-400" />
-                  <span className="text-[10px] text-white/60 block font-medium">Rating</span>
-                  <span className="text-xs font-bold text-white">{isDemo ? '4.95' : driverProfile.rating} ★</span>
+                  <span className="text-[10px] text-white/60 block font-medium">{isDemo ? 'Rating' : 'Cash to hand in'}</span>
+                  <span className="text-xs font-bold text-white">{isDemo ? '4.95 ★' : `GHS ${(driverProfile.cashHeldGhs || 0).toFixed(2)}`}</span>
                 </div>
               </div>
             </div>

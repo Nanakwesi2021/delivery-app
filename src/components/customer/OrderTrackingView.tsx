@@ -13,6 +13,7 @@ import {
   Navigation
 } from 'lucide-react';
 import { InAppCallModal } from '../common/InAppCallModal';
+import { Avatar } from '../common/Avatar';
 import { startOnlinePayment } from '../../services/payments';
 import { Order } from '../../types';
 import { LiveTrackingMap } from './LiveTrackingMap';
@@ -296,24 +297,26 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
             </button>
           </div>
         )}
+        {activeOrder.refund && (
+          <p role="status" className="rounded-[20px] bg-[#34C759]/10 border border-[#34C759]/30 p-4 text-sm font-semibold text-[#0B0B0C]">
+            {activeOrder.refund.status === 'done'
+              ? `GHS ${activeOrder.refund.amount.toFixed(2)} has been sent back to you.`
+              : `GHS ${activeOrder.refund.amount.toFixed(2)} is being refunded to how you paid. This can take a few working days.`}
+          </p>
+        )}
         {/* Driver Card */}
         {activeOrder.driver && (
           <div className="apple-glass-card rounded-[22px] p-3.5 flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-3">
-              <img
-                src={activeOrder.driver.avatarUrl}
-                alt=""
-                width={48}
-                height={48}
-                decoding="async"
-                className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-xs"
-              />
+              <Avatar name={activeOrder.driver.name} src={activeOrder.driver.avatarUrl} className="w-12 h-12 border-2 border-white shadow-xs" />
               <div>
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-sm font-extrabold text-[#0B0B0C]">{activeOrder.driver.name}</h2>
-                  <span className="text-[11px] font-bold text-[#1F8A3B] bg-[#34C759]/10 px-1.5 py-0.5 rounded-full">
-                    ★ {activeOrder.driver.rating}
-                  </span>
+                  {isDemo && (
+                    <span className="text-[11px] font-bold text-[#1F8A3B] bg-[#34C759]/10 px-1.5 py-0.5 rounded-full">
+                      ★ {activeOrder.driver.rating}
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] text-[#6E6E73]">
                   {activeOrder.driver.vehicle} • {activeOrder.driver.vehiclePlate}

@@ -2,7 +2,7 @@ import { Response } from 'express';
 import { OrderService, OrderError } from '../services/OrderService';
 import { PricingError, priceOrder } from '../services/PricingService';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { db } from '../database/db';
+import { userRow } from '../database/db';
 
 function sendError(res: Response, err: any, fallback: string) {
   if (err instanceof OrderError) {
@@ -16,15 +16,15 @@ function sendError(res: Response, err: any, fallback: string) {
 }
 
 export class OrderController {
-  static create(req: AuthenticatedRequest, res: Response): void {
+  static async create(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const user = req.user!;
-      const row = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) as any;
+      const row = await userRow(user.id);
       if (!row) {
         res.status(401).json({ error: 'Your account was not found. Please sign in again.' });
         return;
       }
-      const order = OrderService.createOrder({ id: row.id, name: row.name, phone: row.phone }, req.body);
+      const order = await OrderService.createOrder({ id: row.id, name: row.name, phone: row.phone }, req.body);
       res.status(201).json(order);
     } catch (err) {
       sendError(res, err, 'Failed to create order.');
@@ -32,26 +32,27 @@ export class OrderController {
   }
 
   /** Price a cart without creating an order (used to show the real total at checkout). */
-  static quote(req: AuthenticatedRequest, res: Response): void {
+  static async quote(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { lineItems, ...totals } = priceOrder(req.body.items || [], req.body.promoCode);
+      const { lineItems, ...totals } = await priceOrder(req.body.items, req.body.promoCode);
+      await OrderService.checkPromo(req.user!.id, totals.promoCode);
       res.json({ ...totals, itemCount: lineItems.reduce((s, l) => s + l.quantity, 0) });
     } catch (err) {
       sendError(res, err, 'Could not price this cart.');
     }
   }
 
-  static getAll(req: AuthenticatedRequest, res: Response): void {
+  static async getAll(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      res.json(OrderService.getOrdersFor(req.user!));
+      res.json(await OrderService.getOrdersFor(req.user!));
     } catch {
       res.status(500).json({ error: 'An unexpected error occurred.' });
     }
   }
 
-  static getById(req: AuthenticatedRequest, res: Response): void {
+  static async getById(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const order = OrderService.getOrderById(String(req.params.id));
+      const order = await OrderService.getOrderById(String(req.params.id));
       if (!order || !OrderService.canView(req.user!, order)) {
         res.status(404).json({ error: 'Order not found.' });
         return;
@@ -62,27 +63,43 @@ export class OrderController {
     }
   }
 
-  static updateStatus(req: AuthenticatedRequest, res: Response): void {
+  static async updateStatus(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const order = OrderService.updateOrderStatus(String(req.params.id), req.body.status, req.user!);
+      const order = await OrderService.updateOrderStatus(String(req.params.id), req.body.status, req.user!);
       res.json(order);
     } catch (err) {
       sendError(res, err, 'Failed to update order status.');
     }
   }
 
-  static cancelByCustomer(req: AuthenticatedRequest, res: Response): void {
+  static async cancelByCustomer(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const order = OrderService.updateOrderStatus(String(req.params.id), 'cancelled', req.user!);
+      const order = await OrderService.updateOrderStatus(String(req.params.id), 'cancelled', req.user!);
       res.json(order);
     } catch (err) {
       sendError(res, err, 'Could not cancel this order.');
     }
   }
 
-  static togglePrepChecklist(req: AuthenticatedRequest, res: Response): void {
+  static async unassignRider(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const order = OrderService.toggleItemPrepChecklist(String(req.params.id), req.body.itemIndex);
+      res.json(await OrderService.unassignRider(String(req.params.id), req.user!));
+    } catch (err) {
+      sendError(res, err, 'Could not remove the rider.');
+    }
+  }
+
+  static async refund(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      res.json(await OrderService.refund(String(req.params.id), req.body.manual, req.user!));
+    } catch (err) {
+      sendError(res, err, 'Could not refund this order.');
+    }
+  }
+
+  static async togglePrepChecklist(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const order = await OrderService.toggleItemPrepChecklist(String(req.params.id), req.body.itemIndex);
       if (!order) {
         res.status(404).json({ error: 'Order not found.' });
         return;

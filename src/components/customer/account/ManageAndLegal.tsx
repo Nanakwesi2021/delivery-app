@@ -104,8 +104,8 @@ const DeleteSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     >
       <p className="text-[14px] text-[#3A3A3C] leading-relaxed">
         This removes your profile, saved places, people, groups, messages and help requests, and signs you out everywhere. It can't be undone.
-        {account && account.walletBalance > 0 ? ` Your ${account.walletBalance.toFixed(2)} GHS of FreshBite Cash will be lost.` : ''} Past order records are kept
-        for tax and accounting.
+        {account && account.walletBalance > 0 ? ` Your ${account.walletBalance.toFixed(2)} GHS of FreshBite Cash will be lost.` : ''} We keep past order amounts
+        for tax and accounting, without your name, phone or address.
       </p>
       <Field label='Type DELETE to confirm' value={typed} onChange={(e) => setTyped(e.target.value)} autoCapitalize="characters" autoComplete="off" />
     </Sheet>

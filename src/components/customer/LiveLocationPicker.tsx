@@ -121,7 +121,10 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose, onPicked, initial
   const outOfRange = awayKm > DELIVERY_RADIUS_KM;
 
   const confirm = () => {
-    const address = details.trim() || [place?.title, place?.subtitle].filter(Boolean).join(', ') || 'Pinned location';
+    const spot = [place?.title, place?.subtitle].filter(Boolean).join(', ');
+    const typed = details.trim();
+    // "House 9, green gate" alone tells the rider nothing: add the street under the pin.
+    const address = [typed, typed && place?.title && !typed.toLowerCase().includes(place.title.toLowerCase()) ? spot : ''].filter(Boolean).join(', ') || spot || 'Pinned location';
     const location = { lat: Math.round(center.lat * 1e6) / 1e6, lng: Math.round(center.lng * 1e6) / 1e6 };
     if (onPicked) {
       onPicked({ address, location });
