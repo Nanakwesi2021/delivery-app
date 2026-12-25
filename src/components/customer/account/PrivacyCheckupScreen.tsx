@@ -76,7 +76,7 @@ export const PrivacyCheckupScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
             </p>
           </div>
           <div className="max-w-xs mx-auto">
-            <Button onClick={onBack}>Back to Account</Button>
+            <Button onClick={onBack}>Back to Profile</Button>
           </div>
         </div>
       </SubScreen>
@@ -92,16 +92,16 @@ export const PrivacyCheckupScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
       footer={<Button onClick={next}>{step === STEPS.length - 1 ? 'Finish' : 'Save and continue'}</Button>}
     >
       {/* Progress */}
-      <div className="flex gap-1.5" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+      <div className="flex gap-1.5" role="img" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
         {STEPS.map((x, i) => (
-          <span key={x.key} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-black' : 'bg-black/10'}`} />
+          <span key={x.key} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-forest' : 'bg-black/10'}`} />
         ))}
       </div>
 
       <div className="flex items-center gap-3">
         <span className="w-12 h-12 rounded-full bg-[#F3F3F5] flex items-center justify-center text-black shrink-0">{s.icon}</span>
         <div>
-          <p className="text-[12px] font-bold text-[#8E8E93] uppercase tracking-wide">
+          <p className="text-[12px] font-bold text-[#6E6E73] uppercase tracking-wide">
             Step {step + 1} of {STEPS.length}
           </p>
           <h3 className="text-[20px] font-black text-black leading-tight">{s.title}</h3>
@@ -123,7 +123,7 @@ export const PrivacyCheckupScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
                   aria-pressed={on}
                   onClick={() => toggleAllergen(a)}
                   className={`px-3.5 min-h-[40px] rounded-full text-[14px] font-semibold border ${
-                    on ? 'bg-black text-white border-black' : 'bg-white text-black border-black/15'
+                    on ? 'bg-forest text-white border-forest' : 'bg-white text-black border-black/15'
                   }`}
                 >
                   {a}
@@ -162,7 +162,7 @@ export const PrivacyCheckupScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
             <p className="font-bold text-black text-[15px]">Riders' location</p>
             <p>You see your rider on the map from pickup until delivery. Nobody can follow you or them outside a delivery.</p>
           </Card>
-          <button type="button" onClick={() => go('settings')} className="text-[14px] font-bold text-[#007AFF]">
+          <button type="button" onClick={() => go('addresses')} className="text-[14px] font-bold text-[#0062CC]">
             Manage saved places
           </button>
         </div>
@@ -184,7 +184,7 @@ export const PrivacyCheckupScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
             </span>
             <Toggle label="Offers and new dishes" checked={marketing} onChange={setMarketing} />
           </Card>
-          <p className="text-[12px] text-[#8E8E93]">Cancellations, refunds and replies from our team always reach your Inbox.</p>
+          <p className="text-[12px] text-[#6E6E73]">Cancellations, refunds and replies from our team always reach your Inbox.</p>
         </div>
       )}
 

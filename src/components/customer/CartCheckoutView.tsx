@@ -25,14 +25,16 @@ import {
   User as UserIcon,
   X
 } from 'lucide-react';
-import { accountApi, normalizeGhanaPhone, formatGhanaPhone, Person } from '../../services/account';
+import { toPick } from '../../utils/cart';
+import { accountApi, errorText, normalizeGhanaPhone, formatGhanaPhone, Person } from '../../services/account';
 
 interface CartCheckoutViewProps {
   onBack: () => void;
   onOrderCompleted: () => void;
+  onOpenGroup: (groupId: string) => void;
 }
 
-export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOrderCompleted }) => {
+export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOrderCompleted, onOpenGroup }) => {
   const {
     cart,
     removeFromCart,
@@ -53,8 +55,29 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
     showNotice,
     account,
     orderFor,
-    setOrderFor
+    setOrderFor,
+    clearCart,
+    groupTask,
+    setGroupTask
   } = useApp();
+
+  const [addingToGroup, setAddingToGroup] = useState(false);
+  /** Moves the bag into the group this person is choosing dishes for. */
+  const addBagToGroup = async () => {
+    if (!groupTask) return;
+    setAddingToGroup(true);
+    try {
+      const mine = (await accountApi.groupCarts()).find((g) => g.id === groupTask.id)?.members.find((m) => m.isMe);
+      if (!mine) throw new Error('This group is no longer open.');
+      await accountApi.setGroupPicks(groupTask.id, [...mine.items, ...cart.map(toPick)]);
+      clearCart();
+      setGroupTask(null);
+      onOpenGroup(groupTask.id);
+    } catch (err) {
+      showNotice(errorText(err));
+      setAddingToGroup(false);
+    }
+  };
 
   const onlinePayments = isDemo || storeConfig?.onlinePayments !== false;
   const kitchenClosed = !isDemo && storeConfig?.kitchenOpen === false;
@@ -248,7 +271,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
         <button
           type="button"
           onClick={onBack}
-          className="w-full bg-black text-white font-bold py-3.5 rounded-[16px] text-sm apple-press"
+          className="w-full bg-forest text-white font-bold py-3.5 rounded-[16px] text-sm apple-press"
         >
           Explore Menu
         </button>
@@ -279,7 +302,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
       <div className="flex-1 scroll-area p-4 space-y-4 no-scrollbar">
         {/* 1. CART ITEMS LIST */}
         <div className="apple-glass-card rounded-[20px] p-3.5 space-y-3">
-          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
+          <h2 className="text-[15px] font-semibold text-[#0B0B0C]">
             Order Items ({cart.length})
           </h2>
 
@@ -295,6 +318,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                         + {a.name}
                       </span>
                     ))}
+                    {item.specialInstructions && <span className="text-black/60">{item.specialInstructions}</span>}
                   </div>
                   <span className="text-sm font-extrabold text-[#0B0B0C] block mt-0.5">
                     GHS {item.lineTotal.toFixed(2)}
@@ -332,8 +356,43 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
           </div>
         </div>
 
+        {groupTask && (
+          <div className="rounded-[20px] bg-forest text-white p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-white/70">{groupTask.step === 'adding' ? 'Choosing for the group' : 'Paying for the group'}</p>
+                <p className="text-sm font-extrabold truncate">{groupTask.name}</p>
+              </div>
+              {groupTask.step === 'adding' ? (
+                <button
+                  type="button"
+                  onClick={() => setGroupTask(null)}
+                  aria-label="Stop choosing for the group"
+                  className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0"
+                >
+                  <X className="w-4 h-4" aria-hidden />
+                </button>
+              ) : (
+                <button type="button" onClick={() => onOpenGroup(groupTask.id)} className="px-3 min-h-[36px] rounded-full bg-white/15 text-xs font-bold shrink-0">
+                  See group
+                </button>
+              )}
+            </div>
+            {groupTask.step === 'adding' && (
+              <button
+                type="button"
+                onClick={addBagToGroup}
+                disabled={addingToGroup}
+                className="w-full min-h-[44px] rounded-[14px] bg-white text-black text-sm font-bold apple-press disabled:opacity-60"
+              >
+                Add my bag to the group
+              </button>
+            )}
+          </div>
+        )}
+
         {orderFor && (
-          <div className="rounded-[20px] bg-black text-white p-3.5 flex items-center justify-between gap-3">
+          <div className="rounded-[20px] bg-forest text-white p-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">Ordering for</p>
               <p className="text-sm font-extrabold truncate">{orderFor.label}</p>
@@ -358,7 +417,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
 
         {signedIn && (
           <div id="checkout-recipient" className="apple-glass-card rounded-[20px] p-3.5 space-y-2.5">
-            <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">Who's it for?</h2>
+            <h2 className="text-[15px] font-semibold text-[#0B0B0C]">Who's it for?</h2>
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Who receives the order">
               {([
                 ['me', 'Me'],
@@ -375,7 +434,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                     if (id !== 'person') setRecipient(null);
                   }}
                   className={`min-h-[44px] rounded-[12px] text-[13px] font-bold border ${
-                    recipientMode === id ? 'bg-black text-white border-black' : 'bg-black/[0.02] text-black border-black/[0.06]'
+                    recipientMode === id ? 'bg-forest text-white border-forest' : 'bg-black/[0.02] text-black border-black/[0.06]'
                   }`}
                 >
                   {label}
@@ -386,7 +445,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
               people === null ? (
                 <p className="text-xs text-[#6E6E73]">Loading your People…</p>
               ) : people.length === 0 && !recipient ? (
-                <p className="text-xs text-[#6E6E73]">No saved people yet. Add them in Account › People, or choose “Someone new”.</p>
+                <p className="text-xs text-[#6E6E73]">No saved people yet. Add them in Profile › People, or choose “Someone new”.</p>
               ) : (
                 <select
                   aria-label="Choose a person"
@@ -447,7 +506,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
 
         {/* 2. DELIVERY LOCATION & LANDMARK */}
         <div className="apple-glass-card rounded-[20px] p-3.5 space-y-2.5">
-          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
+          <h2 className="text-[15px] font-semibold text-[#0B0B0C]">
             Delivery Destination
           </h2>
 
@@ -482,7 +541,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                   showAddressError ? 'border-red-500' : 'border-black/20'
                 }`}
               >
-                <span className="w-9 h-9 rounded-full bg-black flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-full bg-forest flex items-center justify-center shrink-0">
                   <MapPin className="w-4 h-4 text-[#06C167]" aria-hidden />
                 </span>
                 <span>
@@ -535,17 +594,17 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
 
         {/* 3. PROMO CODE */}
         <div className="apple-glass-card rounded-[20px] p-3.5 space-y-2">
-          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider flex items-center gap-1">
+          <h2 className="text-[15px] font-semibold text-[#0B0B0C] flex items-center gap-1">
             <Tag className="w-3.5 h-3.5 text-black" />
             Promo Code
           </h2>
 
           {appliedPromo ? (
-            <div className="flex items-center justify-between bg-black text-white p-2.5 rounded-[12px]">
+            <div className="flex items-center justify-between bg-forest text-white p-2.5 rounded-[12px]">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold font-mono tracking-wider">{appliedPromo}</span>
-                <span className="text-[10px] text-[#34C759] font-bold">
-                  (-GHS {promoDiscount.toFixed(2)})
+                <span className="text-[12px] text-sun font-bold">
+                  {promoDiscount > 0 ? `(-GHS ${promoDiscount.toFixed(2)})` : '(Free delivery)'}
                 </span>
               </div>
               <button
@@ -573,7 +632,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
               />
               <button
                 type="submit"
-                className="px-4 min-h-[44px] bg-black text-white rounded-[12px] text-sm font-bold apple-press"
+                className="px-4 min-h-[44px] bg-forest text-white rounded-[12px] text-sm font-bold apple-press"
               >
                 Apply
               </button>
@@ -584,7 +643,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             <p
               role="status"
               className={`text-xs font-semibold ${
-                promoMessage.success ? 'text-[#1F8A3B]' : 'text-red-600'
+                promoMessage.success ? 'text-[#0B7A4B]' : 'text-red-600'
               }`}
             >
               {promoMessage.text}
@@ -594,7 +653,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
 
         {/* 4. PAYMENT METHOD (APPLE WALLET STYLE) */}
         <div className="apple-glass-card rounded-[20px] p-3.5 space-y-2.5">
-          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
+          <h2 className="text-[15px] font-semibold text-[#0B0B0C]">
             Payment Method
           </h2>
 
@@ -604,21 +663,21 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                 id: 'momo',
                 title: isDemo ? 'MTN Mobile Money' : 'Mobile Money',
                 subtitle: isDemo ? user.phone || '024 123 4567' : 'MTN, Telecel or AirtelTigo via Paystack',
-                icon: <Smartphone className="w-4 h-4 text-[#34C759]" />,
+                icon: <Smartphone className="w-4 h-4" />,
                 badge: isDemo ? 'Fast USSD' : undefined
               },
               {
                 id: 'card',
                 title: 'Debit / Credit Card',
                 subtitle: 'Visa / Mastercard via Paystack',
-                icon: <CreditCard className="w-4 h-4 text-black" />,
+                icon: <CreditCard className="w-4 h-4" />,
                 badge: 'Instant'
               },
               {
                 id: 'cash',
                 title: 'Cash on Delivery',
                 subtitle: 'Pay rider on delivery in Accra',
-                icon: <Banknote className="w-4 h-4 text-black" />,
+                icon: <Banknote className="w-4 h-4" />,
                 badge: undefined
               }
             ]
@@ -634,7 +693,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                   onClick={() => setPaymentMethod(method.id as 'momo' | 'card' | 'cash')}
                   className={`w-full text-left p-3 rounded-[14px] border flex items-center justify-between cursor-pointer transition-all apple-press ${
                     isSelected
-                      ? 'bg-black text-white border-black shadow-xs'
+                      ? 'bg-forest text-white border-forest shadow-xs'
                       : 'bg-black/[0.02] text-black border-transparent hover:bg-black/[0.04]'
                   }`}
                 >
@@ -670,7 +729,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                       isSelected ? 'border-white bg-white' : 'border-[#8E8E93]'
                     }`}
                   >
-                    {isSelected && <div className="w-2 h-2 rounded-full bg-black" />}
+                    {isSelected && <div className="w-2 h-2 rounded-full bg-forest" />}
                   </div>
                 </button>
               );
@@ -691,7 +750,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                     <span className="block text-[11px] text-[#6E6E73]">GHS {walletBalance.toFixed(2)} available</span>
                   </span>
                 </span>
-                <input type="checkbox" className="w-5 h-5 accent-black" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />
+                <input type="checkbox" className="w-5 h-5 accent-forest" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />
               </label>
             )}
             {account?.business && (
@@ -705,7 +764,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                     <span className="block text-[11px] text-[#6E6E73] truncate">{account.business.companyName} on the receipt</span>
                   </span>
                 </span>
-                <input type="checkbox" className="w-5 h-5 accent-black" checked={billToBusiness} onChange={(e) => setBillToBusiness(e.target.checked)} />
+                <input type="checkbox" className="w-5 h-5 accent-forest" checked={billToBusiness} onChange={(e) => setBillToBusiness(e.target.checked)} />
               </label>
             )}
           </div>
@@ -724,13 +783,13 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
             </span>
           </div>
           {promoDiscount > 0 && (
-            <div className="flex justify-between text-[#1F8A3B] font-semibold">
+            <div className="flex justify-between text-[#0B7A4B] font-semibold">
               <span>Promo Savings</span>
               <span>-GHS {promoDiscount.toFixed(2)}</span>
             </div>
           )}
           {walletUse > 0 && (
-            <div className="flex justify-between text-[#1F8A3B] font-semibold">
+            <div className="flex justify-between text-[#0B7A4B] font-semibold">
               <span>FreshBite Cash</span>
               <span>-GHS {walletUse.toFixed(2)}</span>
             </div>
@@ -757,7 +816,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
           onClick={handleCheckout}
           disabled={isSubmitting}
           aria-busy={isSubmitting}
-          className="w-full bg-black text-white font-extrabold py-4 rounded-[18px] text-sm flex items-center justify-between px-5 shadow-[0_10px_30px_rgba(0,0,0,0.25)] apple-press disabled:opacity-50"
+          className="w-full bg-forest text-white font-extrabold py-4 rounded-[18px] text-sm flex items-center justify-between px-5 shadow-[0_10px_30px_rgba(0,0,0,0.25)] apple-press disabled:opacity-50"
         >
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#34C759] animate-pulse" />
@@ -771,7 +830,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
                     : 'Place Order'}
             </span>
           </div>
-          <div className="flex items-center gap-1 font-mono">
+          <div className="flex items-center gap-1">
             <span>GHS {payable.toFixed(2)}</span>
             <ChevronRight className="w-4 h-4" />
           </div>
@@ -807,7 +866,7 @@ export const CartCheckoutView: React.FC<CartCheckoutViewProps> = ({ onBack, onOr
               onClick={finalizeOrder}
               disabled={isSubmitting}
               aria-busy={isSubmitting}
-              className="w-full bg-black text-white font-bold py-3.5 rounded-[14px] text-sm apple-press shadow-xs disabled:opacity-60"
+              className="w-full bg-forest text-white font-bold py-3.5 rounded-[14px] text-sm apple-press shadow-xs disabled:opacity-60"
             >
               {isSubmitting ? 'Verifying Payment...' : 'Simulate USSD Approval'}
             </button>

@@ -77,3 +77,7 @@ Thumbs.db
 
 # Backend runtime data (customer accounts, orders) never goes in git
 server/data/
+
+# Playwright
+test-results/
+playwright-report/

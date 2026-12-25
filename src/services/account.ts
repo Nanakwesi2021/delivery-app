@@ -1,5 +1,5 @@
 /**
- * Account features behind the Account tab: wallet, inbox, people, saved groups,
+ * Account features behind the Profile tab: wallet, inbox, people, saved groups,
  * business profile, referrals and help requests.
  *
  * Live mode talks to the API. The investor demo keeps the same data on the
@@ -7,6 +7,7 @@
  */
 import { request, ApiError } from './api';
 import { IS_DEMO } from '../config/mode';
+import { MOCK_PRODUCTS } from '../data/mockData';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -20,6 +21,8 @@ export interface Preferences {
   orderUpdates: boolean;
   simpleMode: boolean;
   privacyCheckupAt: string | null;
+  avatar: string;
+  favorites: string[];
 }
 
 export interface SavedPlace {
@@ -61,12 +64,14 @@ export interface AccountOverview {
   referral: ReferralSummary;
   peopleCount: number;
   groupCount: number;
+  /** Average from riders; null until the first one rates. */
+  rating: { average: number; count: number } | null;
 }
 
 export interface WalletTx {
   id: string;
   amount: number;
-  type: 'referral_welcome' | 'referral_reward' | 'order_payment' | 'order_refund' | 'adjustment';
+  type: 'referral_welcome' | 'referral_reward' | 'order_payment' | 'order_refund' | 'gift_card' | 'adjustment';
   description: string;
   orderId: string | null;
   createdAt: string;
@@ -98,6 +103,64 @@ export interface SavedGroup {
   place: { label?: string; address: string; lat?: number; lng?: number } | null;
   note: string;
   createdAt: string;
+}
+
+export interface Voucher {
+  code: string;
+  type: 'amount' | 'free_delivery';
+  value: number;
+  title: string;
+  body: string;
+  used: boolean;
+}
+
+export interface GiftCard {
+  id: string;
+  /** Empty until the card is paid for. */
+  code: string;
+  amount: number;
+  status: 'pending' | 'active' | 'redeemed';
+  recipientName: string;
+  message: string;
+  design: string;
+  redeemedAt: string | null;
+  createdAt: string;
+}
+
+/** A dish with its options, without a price: the menu has today's. */
+export interface Pick {
+  productId: string;
+  sizeId?: string;
+  addonIds: string[];
+  quantity: number;
+  specialInstructions?: string;
+}
+
+export interface GroupCart {
+  id: string;
+  code: string;
+  name: string;
+  status: 'open' | 'locked' | 'ordered' | 'cancelled';
+  isHost: boolean;
+  orderNumber: string | null;
+  createdAt: string;
+  members: { id: string; name: string; isHost: boolean; isMe: boolean; items: Pick[] }[];
+}
+
+export interface ListItem {
+  productId: string;
+  name: string;
+  sizeId?: string;
+  addonIds: string[];
+  quantity: number;
+}
+
+export interface ShoppingList {
+  id: string;
+  name: string;
+  items: ListItem[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 export type SupportCategory = 'order' | 'payment' | 'safety' | 'account' | 'business' | 'rider' | 'other';
@@ -200,6 +263,29 @@ const live = {
   },
   redeemReferral: (code: string) => request<{ friendGhs: number; walletBalance: number }>('/me/referral/redeem', { method: 'POST', body: { code } }),
 
+  vouchers: () => request<Voucher[]>('/me/vouchers'),
+
+  giftCards: () => request<GiftCard[]>('/me/gift-cards'),
+  /** Live: pay at the returned address. Demo: the card is ready straight away. */
+  buyGiftCard: (g: { amount: number; recipientName: string; message: string; design: string; method: 'momo' | 'card'; callbackUrl: string }) =>
+    request<{ authorizationUrl?: string; reference: string }>('/me/gift-cards', { method: 'POST', body: g }),
+  redeemGiftCard: (code: string) =>
+    request<{ amount: number; from: string; message: string; walletBalance: number }>('/me/gift-cards/redeem', { method: 'POST', body: { code } }),
+
+  groupCarts: () => request<GroupCart[]>('/group-carts'),
+  createGroupCart: (name: string) => request<GroupCart>('/group-carts', { method: 'POST', body: { name } }),
+  joinGroupCart: (code: string) => request<GroupCart>('/group-carts/join', { method: 'POST', body: { code } }),
+  setGroupPicks: (id: string, items: Pick[]) => request<GroupCart>(`/group-carts/${encodeURIComponent(id)}/picks`, { method: 'PUT', body: { items } }),
+  setGroupStatus: (id: string, status: 'open' | 'locked' | 'cancelled') =>
+    request<GroupCart>(`/group-carts/${encodeURIComponent(id)}/status`, { method: 'POST', body: { status } }),
+  leaveGroupCart: (id: string) => request<{ success: boolean }>(`/group-carts/${encodeURIComponent(id)}/leave`, { method: 'POST' }),
+
+  lists: () => request<ShoppingList[]>('/me/lists'),
+  createList: (l: { name: string; items: ListItem[] }) => request<ShoppingList>('/me/lists', { method: 'POST', body: l }),
+  updateList: (id: string, l: { name?: string; items?: ListItem[] }) =>
+    request<ShoppingList>(`/me/lists/${encodeURIComponent(id)}`, { method: 'PATCH', body: l }),
+  removeList: (id: string) => request<{ success: boolean }>(`/me/lists/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
   tickets: () => request<SupportTicket[]>('/support/tickets'),
   createTicket: (t: { category: SupportCategory; subject: string; message: string; orderId?: string }) =>
     request<SupportTicket>('/support/tickets', { method: 'POST', body: t }),
@@ -227,10 +313,14 @@ interface DemoStore {
   people: Person[];
   groups: SavedGroup[];
   tickets: SupportTicket[];
+  giftCards: GiftCard[];
+  groupCarts: GroupCart[];
+  lists: ShoppingList[];
   referral: { code: string; redeemed: string | null; joined: number; completed: number };
 }
 
 const iso = (minutesAgo = 0) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+const demoCode = (n: number) => Array.from({ length: n }, () => '23456789ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random() * 31)]).join('');
 const uid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 10)}`;
 
 function seedDemo(): DemoStore {
@@ -245,7 +335,9 @@ function seedDemo(): DemoStore {
       marketingOptIn: true,
       orderUpdates: true,
       simpleMode: false,
-      privacyCheckupAt: null
+      privacyCheckupAt: null,
+      avatar: 'burger',
+      favorites: []
     },
     places: [],
     defaultAddress: '',
@@ -272,6 +364,9 @@ function seedDemo(): DemoStore {
       }
     ],
     tickets: [],
+    giftCards: [],
+    groupCarts: [],
+    lists: [],
     referral: { code: 'BARNABAS25', redeemed: null, joined: 3, completed: 1 }
   };
 }
@@ -336,7 +431,8 @@ const demo: AccountApi = {
       unreadCount: s.inbox.filter((n) => !n.read).length,
       referral: demoReferral(s),
       peopleCount: s.people.length,
-      groupCount: s.groups.length
+      groupCount: s.groups.length,
+      rating: { average: 5, count: 1 }
     })),
   updatePreferences: (p) => withDemo((s) => (s.prefs = { ...s.prefs, ...p })),
   savePlaces: (places, defaultAddress, defaultLocation) =>
@@ -434,6 +530,95 @@ const demo: AccountApi = {
       return { friendGhs: 15, walletBalance: demoBalance(s) };
     }),
 
+  vouchers: () =>
+    withDemo((): Voucher[] => [
+      { code: 'FRESHBITE10', type: 'amount', value: 10, title: 'GHS 10 off your order', body: 'Taken off the price of your food.', used: false },
+      { code: 'OSUFIRST', type: 'amount', value: 15, title: 'GHS 15 off your order', body: 'A welcome from our Osu kitchen.', used: false },
+      { code: 'FREEDELIVERY', type: 'free_delivery', value: 0, title: 'Free delivery', body: 'We cover the delivery fee on one order.', used: false }
+    ]),
+
+  giftCards: () => withDemo((s) => s.giftCards),
+  buyGiftCard: (g) =>
+    withDemo((s) => {
+      const code = Array.from({ length: 4 }, () => demoCode(4)).join('-');
+      s.giftCards.unshift({ id: uid('gft'), code, amount: g.amount, status: 'active', recipientName: g.recipientName, message: g.message, design: g.design, redeemedAt: null, createdAt: iso() });
+      return { reference: 'demo' };
+    }),
+  redeemGiftCard: (raw) =>
+    withDemo((s) => {
+      const bare = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const card = s.giftCards.find((c) => bare(c.code) === bare(raw)) || fail('That gift card code is not valid. Check it and try again.');
+      if (card.status === 'redeemed') fail('That gift card has already been used.');
+      card.status = 'redeemed';
+      card.redeemedAt = iso();
+      s.wallet.push({ id: uid('wtx'), amount: card.amount, type: 'gift_card', description: 'Gift card', orderId: null, createdAt: iso() });
+      return { amount: card.amount, from: '', message: card.message, walletBalance: demoBalance(s) };
+    }),
+
+  groupCarts: () => withDemo((s) => s.groupCarts.filter((g) => g.status !== 'cancelled')),
+  createGroupCart: (name) =>
+    withDemo((s) => {
+      const group: GroupCart = {
+        id: uid('gct'),
+        code: demoCode(8),
+        name,
+        status: 'open',
+        isHost: true,
+        orderNumber: null,
+        createdAt: iso(),
+        // Two friends have already chosen, so the walkthrough has something to show.
+        members: [
+          { id: 'gcm_me', name: 'You', isHost: true, isMe: true, items: [] },
+          { id: 'gcm_kojo', name: 'Kojo Mensah', isHost: false, isMe: false, items: [{ productId: MOCK_PRODUCTS[0].id, addonIds: [], quantity: 1 }] },
+          { id: 'gcm_efua', name: 'Efua Boateng', isHost: false, isMe: false, items: [{ productId: MOCK_PRODUCTS[1].id, addonIds: [], quantity: 1 }] }
+        ]
+      };
+      s.groupCarts.unshift(group);
+      return group;
+    }),
+  joinGroupCart: (code) =>
+    withDemo((s) => s.groupCarts.find((g) => g.code === code.trim().toUpperCase()) || fail('That group code is not valid.')),
+  setGroupPicks: (id, items) =>
+    withDemo((s) => {
+      const g = s.groupCarts.find((x) => x.id === id) || fail('Group not found.');
+      g.members.forEach((m) => {
+        if (m.isMe) m.items = items;
+      });
+      return g;
+    }),
+  setGroupStatus: (id, status) =>
+    withDemo((s) => {
+      const g = s.groupCarts.find((x) => x.id === id) || fail('Group not found.');
+      g.status = status;
+      return g;
+    }),
+  leaveGroupCart: (id) =>
+    withDemo((s) => {
+      s.groupCarts = s.groupCarts.filter((x) => x.id !== id);
+      return { success: true };
+    }),
+
+  lists: () => withDemo((s) => s.lists),
+  createList: (l) =>
+    withDemo((s) => {
+      const list: ShoppingList = { ...l, id: uid('lst'), createdAt: iso(), updatedAt: iso() };
+      s.lists.unshift(list);
+      return list;
+    }),
+  updateList: (id, l) =>
+    withDemo((s) => {
+      const list = s.lists.find((x) => x.id === id) || fail('List not found.');
+      if (l.name !== undefined) list.name = l.name;
+      if (l.items !== undefined) list.items = l.items;
+      list.updatedAt = iso();
+      return list;
+    }),
+  removeList: (id) =>
+    withDemo((s) => {
+      s.lists = s.lists.filter((x) => x.id !== id);
+      return { success: true };
+    }),
+
   tickets: () => withDemo((s) => s.tickets),
   createTicket: (t) =>
     withDemo((s) => {
@@ -507,6 +692,36 @@ export function clearInviteCode() {
   } catch {
     /* ignore */
   }
+}
+
+// ---------------------------------------------------------------------------
+// Group checkout links (?group=CODE)
+// ---------------------------------------------------------------------------
+
+let groupCode: string | null = null;
+
+/** Keep a group code from the address until the person is signed in and the group opens. */
+export function captureGroupCode() {
+  const url = new URL(location.href);
+  const code = url.searchParams.get('group');
+  if (!code) return;
+  if (/^[A-Za-z0-9]{4,20}$/.test(code)) groupCode = code.toUpperCase();
+  url.searchParams.delete('group');
+  history.replaceState({}, '', url.pathname + url.search + url.hash);
+}
+export const pendingGroupCode = () => groupCode;
+export const clearGroupCode = () => {
+  groupCode = null;
+};
+
+/** Demo only: the group has been ordered for. */
+export async function markDemoGroupOrdered(id: string, orderNumber: string) {
+  if (!IS_DEMO) return;
+  await withDemo((s) => {
+    s.groupCarts.forEach((g) => {
+      if (g.id === id) Object.assign(g, { status: 'ordered', orderNumber });
+    });
+  });
 }
 
 /** Demo only: take FreshBite Cash for an order placed on this device. */

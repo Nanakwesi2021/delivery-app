@@ -30,10 +30,10 @@ FreshBite connects all 4 operational stakeholders in real-time with instant cros
 ```
 
 ### 1. 👤 Customer Mobile App (`?app=customer`)
-- **Apple iOS 18 Design Aesthetics**: Floating glass tab capsule, non-wrapping address headers, and haptic feedback.
+- **Home**: address bar, filter, banners, picture tiles for each kind of food, vouchers, group order, and Featured dishes.
 - **Accra Menu & Customizer**: Charcoal Jollof, Kelewele, Suya wraps with protein/size add-ons.
 - **Live GPS Tracking**: Turn-by-turn route polyline from Osu Ghost Kitchen to customer dropoff with live driver beacon drift.
-- **Uber-Standard Account Suite**: Top 2x2 Action Tiles (Help, Wallet, Safety, Inbox), Refer & Earn modal, and in-app Settings sheet.
+- **Profile**: details, addresses, wallet, vouchers, gift cards, group checkout, shopping lists, app icons, language, preferences, FAQs and support.
 
 ### 2. 👨‍🍳 Kitchen KDS Display (`?app=kitchen`)
 - **Real-Time Order Pipeline**: Automated incoming orders audio alarm, interactive ingredient checklist, and seconds timer ticker.
@@ -41,7 +41,7 @@ FreshBite connects all 4 operational stakeholders in real-time with instant cros
 - **Chef Profile & Hub Shift Metrics**: Completed tickets count, average prep time (12.4 mins), and kitchen availability toggle.
 
 ### 3. 🏍️ Courier Radar App (`?app=driver`)
-- **360° Conical Radar Sweep**: Live radar beam searching for nearby orders in Osu and Airport City.
+- **Light map view** with the rider's position, the kitchen and the route.
 - **Live Dispatch Telemetry**: GPS coordinates ticker (`5.5560° N, 0.1821° W`), active shift timer, and neighboring fleet markers.
 - **Synthetic Web Audio Dispatch Chime**: 30-second offer countdown with guaranteed payout and distance.
 - **Step-by-Step Delivery Action Sequence**: Navigate to Kitchen $\rightarrow$ Pick up sealed bag $\rightarrow$ Customer handover with MoMo auto-settlement.
@@ -93,6 +93,23 @@ Open your browser to test each portal:
 - **Kitchen KDS Display**: [http://localhost:5180/?app=kitchen](http://localhost:5180/?app=kitchen)
 - **Driver Courier App**: [http://localhost:5180/?app=driver](http://localhost:5180/?app=driver)
 - **Admin Operations Portal**: [http://localhost:5180/?app=admin](http://localhost:5180/?app=admin)
+
+---
+
+## Testing
+
+| What | Command | Needs |
+| --- | --- | --- |
+| Web unit and screen tests (mock API) | `npm test` | nothing |
+| Server unit and HTTP integration tests | `npm --prefix server test` | nothing (built-in Postgres) |
+| Server tests on a real Postgres | `npm --prefix server run test:postgres` | Postgres installed |
+| End-to-end, in a real browser (Playwright) | `npm run test:e2e` | Google Chrome |
+| Everything, with coverage | `npm run test:all` | Google Chrome |
+
+`.github/workflows/ci.yml` runs all of it on every pull request and on `main`.
+
+**Fixing a bug:** write the test first, see it fail, then fix the code. Bugs found this way live in the `audit.test` files so they cannot come back.
+**Coverage** has a floor in each `vitest.config.ts`. Raise it when coverage rises; do not lower it.
 
 ---
 

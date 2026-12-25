@@ -9,7 +9,7 @@
   }
 
   body {
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Outfit', system-ui, sans-serif;
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: #0d0d0e;
@@ -270,16 +270,21 @@
   }
 }
 
+/* ---------- Customer app look ---------- */
+.customer-app { background: #fff; }
+
 /* ---------- OpenStreetMap (Leaflet) ---------- */
-/* Monochrome tiles to match the black & white brand; markers stay in colour. */
+/* Grey tiles, so the green and yellow markers stand out. */
 .fb-map .leaflet-tile-pane { filter: grayscale(1) contrast(1.04) brightness(1.03); }
 .fb-map .leaflet-container { background: #EDEDED; font-family: inherit; }
 .fb-map-dark .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(0.85) contrast(0.9); }
 .fb-map-dark .leaflet-container { background: #111114; }
 .fb-map .leaflet-control-attribution { font-size: 9px; background: rgba(255,255,255,0.8); padding: 0 4px; }
+/* The rider's sheet covers the bottom of the map; the map credit has to stay readable. */
+.fb-map-rider .leaflet-bottom { bottom: 46%; }
 .fb-marker { background: none; border: 0; }
 .fb-pin { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 34px; height: 34px; }
-.fb-pin-dot { width: 30px; height: 30px; border-radius: 9999px; background: #000; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.28); border: 2px solid #fff; }
+.fb-pin-dot { width: 30px; height: 30px; border-radius: 9999px; background: #0A4A35; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.28); border: 2px solid #fff; }
 .fb-pin-rider .fb-pin-dot { border-color: #06C167; }
 .fb-pin-stale { opacity: 0.55; }
 .fb-pin-label { position: absolute; bottom: 36px; white-space: nowrap; background: #fff; color: #000; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 9999px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }

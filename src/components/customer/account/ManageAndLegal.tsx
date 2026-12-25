@@ -120,7 +120,7 @@ type Doc = 'privacy' | 'terms' | 'refunds' | 'licences' | null;
 export const LegalScreen: React.FC<ScreenProps> = ({ onBack }) => {
   const { storeConfig } = useApp();
   const [doc, setDoc] = useState<Doc>(null);
-  const contact = storeConfig?.support?.email || storeConfig?.support?.phone || 'Help in the Account tab';
+  const contact = storeConfig?.support?.email || storeConfig?.support?.phone || 'the Support tab';
 
   if (doc) {
     const title = { privacy: 'Privacy notice', terms: 'Terms of use', refunds: 'Cancellations & refunds', licences: 'Open-source licences' }[doc];
@@ -143,8 +143,12 @@ export const LegalScreen: React.FC<ScreenProps> = ({ onBack }) => {
                 your delivery.
               </Block>
               <Block title="Your rights">
-                Download a copy of your data or delete your account any time in Account › Manage FreshBite account. To correct something or ask a question, contact{' '}
+                Download a copy of your data or delete your account any time in Profile › Manage account. To correct something or ask a question, contact{' '}
                 {contact}.
+              </Block>
+              <Block title="Ratings, gifts and groups">
+                Riders can rate a delivery and you see the average on your profile. People in a group checkout see each other's names and dishes. Whoever opens your
+                gift card sees your name and message.
               </Block>
             </>
           )}
@@ -152,9 +156,12 @@ export const LegalScreen: React.FC<ScreenProps> = ({ onBack }) => {
             <>
               <Block title="Ordering">Prices, fees and promo discounts are confirmed by our server when you place an order. The total you see at checkout is what you pay.</Block>
               <Block title="Payment">Card and Mobile Money orders go to the kitchen once payment is confirmed. Cash orders are paid to the rider on delivery.</Block>
-              <Block title="FreshBite Cash">Credit from invites and refunds. It has no cash value, can't be transferred and is used only on FreshBite orders.</Block>
+              <Block title="FreshBite Cash">Credit from invites, refunds and gift cards. It has no cash value, can't be transferred and is used only on FreshBite orders.</Block>
+              <Block title="Gift cards">
+                A gift card is added in full to the wallet of the first person who enters its code. Keep the code private: we can't tell who should have had it.
+              </Block>
               <Block title="Invites">Invite rewards are for real new customers. We may withhold rewards that look like abuse, such as self-invites.</Block>
-              <Block title="Food & allergies">Tell us about allergies in Settings. Our kitchen handles common allergens, so we can't guarantee any dish is allergen-free.</Block>
+              <Block title="Food & allergies">Tell us about allergies in Preferences. Our kitchen handles common allergens, so we can't guarantee any dish is allergen-free.</Block>
             </>
           )}
           {doc === 'refunds' && (

@@ -64,7 +64,7 @@ export const InboxScreen: React.FC<ScreenProps & { onOpenOrder?: (order: Order) 
       onBack={onBack}
       action={
         inbox.data && inbox.data.unread > 0 ? (
-          <button type="button" onClick={markAll} className="text-[14px] font-bold text-[#007AFF] px-2 min-h-[40px]">
+          <button type="button" onClick={markAll} className="text-[14px] font-bold text-[#0062CC] px-2 min-h-[40px]">
             Mark all read
           </button>
         ) : undefined
@@ -82,7 +82,7 @@ export const InboxScreen: React.FC<ScreenProps & { onOpenOrder?: (order: Order) 
             <li key={n.id} className="flex items-start gap-3 py-3.5">
               <button type="button" onClick={() => openItem(n)} className="flex-1 min-w-0 flex items-start gap-3 text-left">
                 <span
-                  className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${n.read ? 'bg-[#F3F3F5] text-[#6E6E73]' : 'bg-black text-white'}`}
+                  className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${n.read ? 'bg-[#F3F3F5] text-[#6E6E73]' : 'bg-forest text-white'}`}
                   aria-hidden
                 >
                   {KIND_ICON[n.kind]}
@@ -93,7 +93,7 @@ export const InboxScreen: React.FC<ScreenProps & { onOpenOrder?: (order: Order) 
                     {!n.read && <span className="w-2 h-2 rounded-full bg-[#34C759] shrink-0" aria-label="Unread" />}
                   </span>
                   <span className="block text-[13px] text-[#6E6E73] leading-snug mt-0.5">{n.body}</span>
-                  <span className="block text-[12px] text-[#8E8E93] mt-1">{timeAgo(n.createdAt)}</span>
+                  <span className="block text-[12px] text-[#6E6E73] mt-1">{timeAgo(n.createdAt)}</span>
                 </span>
               </button>
               <button

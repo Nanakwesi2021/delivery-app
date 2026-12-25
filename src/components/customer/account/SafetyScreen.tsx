@@ -36,7 +36,7 @@ export const SafetyScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
         <Card className="px-4">
           <RowList>
             {EMERGENCY.map((e) => (
-              <Row key={e.number} icon={e.icon} title={e.label} subtitle={`Call ${e.number}`} href={`tel:${e.number}`} trailing={<Phone className="w-5 h-5 text-[#8E8E93]" aria-hidden />} />
+              <Row key={e.number} icon={e.icon} title={e.label} subtitle={`Call ${e.number}`} href={`tel:${e.number}`} trailing={<Phone className="w-5 h-5 text-[#6E6E73]" aria-hidden />} />
             ))}
           </RowList>
         </Card>
@@ -61,7 +61,7 @@ export const SafetyScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
             />
           </RowList>
         </Card>
-        {shared && <p className="text-[13px] text-[#1E8E3E] font-semibold mt-2" role="status">{shared}</p>}
+        {shared && <p className="text-[13px] text-[#0B7A4B] font-semibold mt-2" role="status">{shared}</p>}
       </section>
 
       <section>
@@ -71,7 +71,7 @@ export const SafetyScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
             { icon: <ShieldCheck className="w-6 h-6 text-[#34C759]" />, title: 'Checked riders', body: 'Every rider gives their Ghana Card, licence and plate number and is approved by our team before they can take orders.' },
             { icon: <MapPin className="w-6 h-6" />, title: 'Live tracking', body: 'You see the rider on the map from pickup to your door. Their location is only shared during your delivery.' },
             { icon: <Lock className="w-6 h-6" />, title: 'Sealed bags', body: 'Orders leave the kitchen sealed. If a seal is broken, don’t eat it — report it to us here.' },
-            { icon: <EyeOff className="w-6 h-6" />, title: 'Allergies on every ticket', body: 'Allergies you save in Settings are printed on the kitchen ticket for every order.' }
+            { icon: <EyeOff className="w-6 h-6" />, title: 'Allergies on every ticket', body: 'Allergies you save in Preferences are printed on the kitchen ticket for every order.' }
           ].map((x) => (
             <Card key={x.title} className="p-4 flex gap-4">
               <span className="w-6 shrink-0 flex justify-center">{x.icon}</span>

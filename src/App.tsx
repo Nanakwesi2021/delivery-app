@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { AppFailed, ErrorBoundary } from './components/common/ErrorBoundary';
 import { DeviceFrame } from './components/common/DeviceFrame';
 import { AppPortalLauncher } from './components/common/AppPortalLauncher';
 import { OnboardingAuthModal } from './components/customer/OnboardingAuthModal';
@@ -14,6 +15,7 @@ import { useIsCompactDevice } from './hooks/useMediaQuery';
 import { IS_DEMO } from './config/mode';
 import { toServerRole } from './services/api';
 import { readPaymentReturn } from './services/payments';
+import { pendingGroupCode } from './services/account';
 import { PhoneSignInSheet } from './components/auth/PhoneSignInSheet';
 import { StaffLogin } from './components/auth/StaffLogin';
 import { NoticeToast } from './components/common/NoticeToast';
@@ -34,28 +36,26 @@ const AdminDashboard = lazy(() =>
 // Account screen is large and rarely the first thing opened; fetch it in the background.
 const loadProfileScreen = () => import('./components/customer/ProfileScreen');
 const ProfileScreen = lazy(() => loadProfileScreen().then((m) => ({ default: m.ProfileScreen })));
+const HelpScreen = lazy(() => import('./components/customer/account/HelpScreen').then((m) => ({ default: m.HelpScreen })));
 
-const RoleLoading: React.FC<{ dark?: boolean }> = ({ dark }) => (
-  <div
-    role="status"
-    aria-label="Loading"
-    className={`flex-1 flex items-center justify-center ${dark ? 'bg-black' : ''}`}
-  >
-    <span
-      className={`w-6 h-6 rounded-full border-2 animate-spin ${
-        dark ? 'border-white/20 border-t-white' : 'border-black/10 border-t-black'
-      }`}
-    />
+type ProfileStart = React.ComponentProps<typeof ProfileScreen>['start'] | null;
+
+const RoleLoading: React.FC = () => (
+  <div role="status" aria-label="Loading" className="flex-1 flex items-center justify-center">
+    <span className="w-6 h-6 rounded-full border-2 border-black/10 border-t-forest animate-spin" />
   </div>
 );
 
 const MainAppContent: React.FC = () => {
-  const { role, isOnboarded, setActiveOrder, authStatus, session, signInPrompt, closeSignIn, customerProfile } = useApp();
-  const [customerTab, setCustomerTab] = useState<CustomerTab>('home');
+  const { role, isOnboarded, setActiveOrder, authStatus, session, signInPrompt, closeSignIn, requestSignIn, customerProfile } = useApp();
+  // A shared group link opens straight on that group.
+  const [profileStart, setProfileStart] = useState<ProfileStart>(() => (pendingGroupCode() ? { view: 'group_checkout' } : null));
+  const [customerTab, setCustomerTab] = useState<CustomerTab>(profileStart ? 'profile' : 'home');
   const [activeSubView, setActiveSubView] = useState<'none' | 'cart' | 'tracking'>('none');
   // The scripted welcome flow is part of the investor demo; live customers browse first.
   const [showOnboarding, setShowOnboarding] = useState<boolean>(IS_DEMO && !isOnboarded);
   const [paymentReference, setPaymentReference] = useState<string | null>(() => (IS_DEMO ? null : readPaymentReturn()));
+  const [homeVisit, setHomeVisit] = useState(0);
   const isCompact = useIsCompactDevice();
 
   const closePaymentReturn = () => {
@@ -73,6 +73,16 @@ const MainAppContent: React.FC = () => {
     idle(() => loadProfileScreen());
   }, [role]);
 
+  useEffect(() => {
+    if (pendingGroupCode() && authStatus === 'signedOut') requestSignIn();
+  }, [authStatus, requestSignIn]);
+
+  const openProfile = (start: ProfileStart) => {
+    setProfileStart(start);
+    setActiveSubView('none');
+    setCustomerTab('profile');
+  };
+
   const handleSelectOrderFromHistory = (order: Order) => {
     setActiveOrder(order);
     setActiveSubView('tracking');
@@ -83,11 +93,12 @@ const MainAppContent: React.FC = () => {
       <DeviceFrame>
         {/* ROLE 1: PURE CUSTOMER APP */}
         {role === 'customer' && (
-          <div className={`flex-1 flex flex-col overflow-hidden relative ${customerProfile.simpleMode ? 'simple-mode' : ''}`}>
+          <div className={`customer-app flex-1 flex flex-col overflow-hidden relative ${customerProfile.simpleMode ? 'simple-mode' : ''}`}>
             {activeSubView === 'cart' && (
               <CartCheckoutView
                 onBack={() => setActiveSubView('none')}
                 onOrderCompleted={() => setActiveSubView('tracking')}
+                onOpenGroup={(groupId) => openProfile({ view: 'group_checkout', params: { groupId } })}
               />
             )}
 
@@ -100,8 +111,10 @@ const MainAppContent: React.FC = () => {
                 <div className="flex-1 flex flex-col overflow-hidden">
                   {customerTab === 'home' && (
                     <HomeScreen
+                      key={homeVisit}
                       onOpenCart={() => setActiveSubView('cart')}
                       onOpenTracking={() => setActiveSubView('tracking')}
+                      onOpenProfile={(view) => openProfile({ view })}
                     />
                   )}
                   {customerTab === 'search' && <SearchScreen />}
@@ -110,10 +123,23 @@ const MainAppContent: React.FC = () => {
                       onSelectOrder={handleSelectOrderFromHistory}
                     />
                   )}
+                  {customerTab === 'support' && (
+                    <Suspense fallback={<RoleLoading />}>
+                      <div className="flex-1 flex flex-col overflow-hidden relative min-h-0">
+                        <HelpScreen />
+                      </div>
+                    </Suspense>
+                  )}
                   {customerTab === 'profile' && (
                     <Suspense fallback={<RoleLoading />}>
                       <ProfileScreen
+                        start={profileStart}
                         onOpenOrder={handleSelectOrderFromHistory}
+                        onOpenOrders={() => setCustomerTab('orders')}
+                        onOpenCart={() => {
+                          setProfileStart(null);
+                          setActiveSubView('cart');
+                        }}
                         onBrowseMenu={() => setCustomerTab('home')}
                       />
                     </Suspense>
@@ -122,7 +148,12 @@ const MainAppContent: React.FC = () => {
 
                 <BottomNav
                   activeTab={customerTab}
-                  onChangeTab={(t) => setCustomerTab(t)}
+                  onChangeTab={(t) => {
+                    setProfileStart(null);
+                    // Tapping Home again goes back to the top of it.
+                    if (t === 'home') setHomeVisit((n) => n + 1);
+                    setCustomerTab(t);
+                  }}
                 />
               </>
             )}
@@ -140,6 +171,10 @@ const MainAppContent: React.FC = () => {
                   closePaymentReturn();
                   setActiveSubView('tracking');
                 }}
+                onOpenGiftCards={() => {
+                  closePaymentReturn();
+                  openProfile({ view: 'gift_cards' });
+                }}
                 onClose={closePaymentReturn}
               />
             )}
@@ -147,11 +182,11 @@ const MainAppContent: React.FC = () => {
         )}
 
         {role !== 'customer' && needsStaffLogin && (
-          authStatus === 'checking' ? <RoleLoading dark={role === 'driver'} /> : <StaffLogin role={role} />
+          authStatus === 'checking' ? <RoleLoading /> : <StaffLogin role={role} />
         )}
 
         {role !== 'customer' && !needsStaffLogin && (
-          <Suspense fallback={<RoleLoading dark={role === 'driver'} />}>
+          <Suspense fallback={<RoleLoading />}>
             {/* ROLE 2: PURE KITCHEN TABLET APP */}
             {role === 'vendor' && <VendorKitchenApp />}
 
@@ -174,8 +209,10 @@ const MainAppContent: React.FC = () => {
 
 export default function App() {
   return (
-    <AppProvider>
-      <MainAppContent />
-    </AppProvider>
+    <ErrorBoundary fallback={<AppFailed />}>
+      <AppProvider>
+        <MainAppContent />
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

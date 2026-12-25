@@ -47,3 +47,42 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+/// Capacitor's screen, plus the plugins that live in this app.
+class MainViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(AppIconPlugin())
+    }
+}
+
+/// Changes the home-screen icon (Profile > App Icons). Used from src/services/appIcon.ts.
+/// The choices are the "AppIcon-..." sets in Assets.xcassets.
+@objc(AppIconPlugin)
+class AppIconPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "AppIconPlugin"
+    let jsName = "AppIcon"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func set(_ call: CAPPluginCall) {
+        guard let name = call.getString("name") else {
+            call.reject("name is required")
+            return
+        }
+        DispatchQueue.main.async {
+            // iOS shows its own message on every change, so do nothing if it is already set.
+            if UIApplication.shared.alternateIconName == name {
+                call.resolve()
+                return
+            }
+            UIApplication.shared.setAlternateIconName(name) { error in
+                if let error = error {
+                    call.reject(error.localizedDescription)
+                } else {
+                    call.resolve()
+                }
+            }
+        }
+    }
+}

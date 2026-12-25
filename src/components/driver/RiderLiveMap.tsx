@@ -15,7 +15,7 @@ interface Props {
   className?: string;
 }
 
-/** Rider's dark live map: their own GPS dot, the kitchen, the customer's pin and the road route. */
+/** Rider's live map: their own GPS dot, the kitchen, the customer's pin and the road route. */
 export const RiderLiveMap: React.FC<Props> = ({ order, onRoute, className }) => {
   const { driverPosition, driverGpsError, storeConfig, isDriverOnline } = useApp();
   const kitchen = storeConfig?.kitchen || DEFAULT_KITCHEN;
@@ -45,8 +45,7 @@ export const RiderLiveMap: React.FC<Props> = ({ order, onRoute, className }) => 
 
   return (
     <LiveMap
-      dark
-      className={className}
+      className={`fb-map-rider ${className || ''}`}
       ariaLabel={order ? (toKitchen ? 'Map: route to the kitchen' : 'Map: route to the customer') : 'Map: your position and the kitchen'}
       markers={markers}
       route={route?.points || null}
@@ -59,14 +58,14 @@ export const RiderLiveMap: React.FC<Props> = ({ order, onRoute, className }) => 
         type="button"
         onClick={() => setRefit((n) => n + 1)}
         aria-label="Re-centre the map"
-        className="absolute z-[600] right-3 bottom-[46%] w-10 h-10 rounded-full bg-black/80 border border-white/20 text-white flex items-center justify-center shadow-lg"
+        className="absolute z-[600] right-3 bottom-[50%] w-12 h-12 rounded-full bg-white text-forest flex items-center justify-center shadow-lg"
       >
         <LocateFixed className="w-4 h-4" aria-hidden />
       </button>
       {isDriverOnline && driverGpsError && (
         <div
           role="alert"
-          className="absolute z-[600] left-3 right-3 top-[38%] bg-[#FFF7ED] text-[#9A3412] text-[11px] font-bold rounded-[12px] px-3 py-2 flex items-center gap-2 shadow-lg"
+          className="absolute z-[600] left-3 right-3 top-[38%] bg-[#FFF7ED] text-[#9A3412] text-[13px] font-semibold rounded-[12px] px-3 py-2 flex items-center gap-2 shadow-lg"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
           {driverGpsError}

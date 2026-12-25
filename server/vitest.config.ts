@@ -13,6 +13,14 @@ export default defineConfig({
       ARKESEL_API_KEY: ''
     },
     globalSetup: ['src/__tests__/globalSetup.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/__tests__/**', 'src/scripts/**', 'src/index.ts'],
+      reporter: ['text', 'html', 'json-summary'],
+      // The floor. Raise it as coverage grows; never lower it to make a build pass.
+      thresholds: { lines: 72, branches: 58, functions: 72 }
+    },
     // Each file runs its own Postgres: a few at a time, and room to start.
     maxWorkers: 4,
     hookTimeout: 60_000,

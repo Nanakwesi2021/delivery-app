@@ -109,9 +109,9 @@ export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, rea
     if (clean.length === 6 && !busy) verify(clean);
   };
 
-  const inputShell = 'flex items-center gap-2 border border-[#E8E8E8] bg-[#F6F6F6] px-3 py-3 rounded-[12px] focus-within:border-black';
+  const inputShell = 'flex items-center gap-2 border border-[#E8E8E8] bg-[#F6F6F6] px-3 py-3 rounded-[12px] focus-within:border-forest';
   const primary =
-    'w-full bg-black text-white font-bold py-3.5 rounded-[12px] text-sm flex items-center justify-center gap-2 disabled:opacity-40 active:scale-[0.98] transition-transform';
+    'w-full bg-forest text-white font-bold py-3.5 rounded-[12px] text-sm flex items-center justify-center gap-2 disabled:opacity-40 active:scale-[0.98] transition-transform';
 
   return (
     <div
@@ -139,7 +139,7 @@ export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, rea
               <ArrowLeft className="w-5 h-5" aria-hidden />
             </button>
           ) : (
-            <span className="w-10 h-10 bg-black text-white rounded-xl flex items-center justify-center font-black text-sm" aria-hidden>
+            <span className="w-10 h-10 bg-forest text-white rounded-xl flex items-center justify-center font-black text-sm" aria-hidden>
               FB
             </span>
           )}
@@ -194,7 +194,7 @@ export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, rea
               <span>Send code</span>
             </button>
             <p className="text-[11px] text-center text-neutral-400">
-              By continuing you agree to FreshBite’s terms and privacy policy. Read them under Account › Legal.
+              By continuing you agree to FreshBite’s terms and privacy policy. Read them under Profile › Legal.
             </p>
           </form>
         )}
@@ -226,7 +226,7 @@ export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, rea
               value={code}
               onChange={(e) => onCodeChange(e.target.value)}
               placeholder="••••••"
-              className="w-full text-center tracking-[0.6em] font-mono text-2xl font-bold py-3 rounded-[12px] bg-[#F6F6F6] border border-[#E8E8E8] focus:outline-none focus:border-black"
+              className="w-full text-center tracking-[0.6em] font-mono text-2xl font-bold py-3 rounded-[12px] bg-[#F6F6F6] border border-[#E8E8E8] focus:outline-none focus:border-forest"
             />
             {devMode && (
               <p className="flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
@@ -276,7 +276,7 @@ export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, rea
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Ama Serwaa"
-                className="w-full px-3 py-3 rounded-[12px] bg-[#F6F6F6] border border-[#E8E8E8] text-base font-semibold focus:outline-none focus:border-black"
+                className="w-full px-3 py-3 rounded-[12px] bg-[#F6F6F6] border border-[#E8E8E8] text-base font-semibold focus:outline-none focus:border-forest"
                 autoFocus
               />
             </label>
@@ -289,7 +289,7 @@ export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, rea
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full px-3 py-3 rounded-[12px] bg-[#F6F6F6] border border-[#E8E8E8] text-base font-semibold focus:outline-none focus:border-black"
+                className="w-full px-3 py-3 rounded-[12px] bg-[#F6F6F6] border border-[#E8E8E8] text-base font-semibold focus:outline-none focus:border-forest"
               />
             </label>
             <label className="block space-y-1.5">
@@ -301,7 +301,7 @@ export const PhoneSignInSheet: React.FC<PhoneSignInSheetProps> = ({ onClose, rea
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20))}
                 placeholder="From a friend"
-                className="w-full px-3 py-3 rounded-[12px] bg-[#F6F6F6] border border-[#E8E8E8] text-base font-semibold font-mono tracking-wider focus:outline-none focus:border-black"
+                className="w-full px-3 py-3 rounded-[12px] bg-[#F6F6F6] border border-[#E8E8E8] text-base font-semibold font-mono tracking-wider focus:outline-none focus:border-forest"
               />
             </label>
             {error && (

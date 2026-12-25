@@ -19,10 +19,10 @@ export const NoticeToast: React.FC = () => {
       <div
         role={notice.tone === 'error' ? 'alert' : 'status'}
         className={`pointer-events-auto max-w-md w-full flex items-start gap-2.5 rounded-2xl px-4 py-3 shadow-xl text-sm font-medium animate-slideUp ${
-          notice.tone === 'error' ? 'bg-[#1C1C1E] text-white' : 'bg-white text-neutral-900 border border-black/10'
+          notice.tone === 'error' ? 'bg-[#7A1B1B] text-white' : 'bg-white text-neutral-900 border border-black/10'
         }`}
       >
-        <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${notice.tone === 'error' ? 'text-red-400' : 'text-neutral-500'}`} aria-hidden />
+        <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${notice.tone === 'error' ? 'text-white' : 'text-neutral-500'}`} aria-hidden />
         <p className="flex-1">{notice.text}</p>
         <button type="button" onClick={clearNotice} aria-label="Dismiss" className="-mr-1 -mt-0.5 p-1 rounded-full hover:bg-white/10">
           <X className="w-4 h-4" aria-hidden />

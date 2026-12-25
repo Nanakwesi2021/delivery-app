@@ -27,11 +27,13 @@ import {
   SessionUser,
   StoreConfig
 } from '../services/api';
+import { isGroupLine } from '../utils/cart';
 import { connectRealtime } from '../services/realtime';
-import { accountApi, AccountOverview, captureInviteCode, InboxItem, Preferences, spendDemoWallet } from '../services/account';
+import { accountApi, AccountOverview, captureGroupCode, captureInviteCode, InboxItem, markDemoGroupOrdered, Preferences, spendDemoWallet } from '../services/account';
 
 // An invite link (?ref=CODE) is remembered until sign-up.
 captureInviteCode();
+captureGroupCode();
 
 export interface OrderFor {
   /** Shown at checkout, e.g. "Auntie Akos" or "🏢 Office lunch". */
@@ -41,6 +43,14 @@ export interface OrderFor {
   note?: string;
 }
 
+/** A group checkout this person is choosing dishes for, or (as host) paying for. */
+export interface GroupTask {
+  id: string;
+  name: string;
+  /** adding: dishes in the bag go to the group. paying: the bag holds everyone's picks. */
+  step: 'adding' | 'paying';
+}
+
 const PREF_KEYS: (keyof Preferences)[] = [
   'dietaryNotes',
   'cutleryPreference',
@@ -48,8 +58,18 @@ const PREF_KEYS: (keyof Preferences)[] = [
   'marketingOptIn',
   'orderUpdates',
   'simpleMode',
-  'privacyCheckupAt'
+  'privacyCheckupAt',
+  'avatar',
+  'favorites'
 ];
+
+/** The most of one dish the server takes in an order. */
+const MAX_PER_LINE = 50;
+
+/** The account preferences inside a profile change. */
+function prefsIn(data: Partial<CustomerProfile>): Partial<Preferences> {
+  return Object.fromEntries(PREF_KEYS.filter((k) => data[k] !== undefined).map((k) => [k, data[k]]));
+}
 
 /** Rebuild saved basket lines from today's menu; drop what is no longer sold. */
 function refreshCart(cart: SelectedCartItem[], menu: Product[]): SelectedCartItem[] {
@@ -81,6 +101,7 @@ const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
 
 const LIVE_PROFILE_KEY = 'freshbite_live_customer_prefs';
 const CART_KEY = 'freshbite_live_cart';
+const GROUP_TASK_KEY = 'freshbite_group_task';
 const newCheckoutId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 const EN_ROUTE_KEY = 'freshbite_en_route_orders';
 
@@ -272,6 +293,9 @@ interface AppContextType {
   // Customer Cart
   cart: SelectedCartItem[];
   addToCart: (item: SelectedCartItem) => void;
+  addLinesToCart: (lines: SelectedCartItem[]) => void;
+  groupTask: GroupTask | null;
+  setGroupTask: (t: GroupTask | null) => void;
   removeFromCart: (cartItemId: string) => void;
   updateCartQuantity: (cartItemId: string, delta: number) => void;
   clearCart: () => void;
@@ -341,7 +365,7 @@ interface AppContextType {
   /** Who the next order is for (chosen from People or Saved groups). */
   orderFor: OrderFor | null;
   setOrderFor: (v: OrderFor | null) => void;
-  /** Account tab data: wallet balance, referral, business, counts. */
+  /** Profile tab data: wallet balance, referral, business, counts. */
   account: AccountOverview | null;
   refreshAccount: () => Promise<void>;
   inboxUnread: number;
@@ -480,8 +504,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (data.email !== undefined) serverFields.email = data.email;
       if (Object.keys(serverFields).length) api.updateMe(serverFields).catch(reportError);
 
-      const prefs: Partial<Preferences> = {};
-      for (const k of PREF_KEYS) if (data[k] !== undefined) (prefs as any)[k] = data[k];
+      const prefs = prefsIn(data);
       if (Object.keys(prefs).length) accountApi.updatePreferences(prefs).catch(reportError);
 
       if (data.savedAddresses !== undefined || data.defaultAddress !== undefined || data.defaultLocation !== undefined) {
@@ -496,6 +519,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return;
     }
+    // The demo's account store is read back on every refresh, so it has to know too.
+    const demoPrefs = prefsIn(data);
+    if (Object.keys(demoPrefs).length) accountApi.updatePreferences(demoPrefs).catch(() => undefined);
     setCustomerProfileState((prev) => {
       const updated = { ...prev, ...data };
       try {
@@ -593,10 +619,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
     } catch {}
   }, [cart]);
+  const [savedGroupTask, setGroupTask] = useState<GroupTask | null>(() => {
+    if (IS_DEMO) return null;
+    try {
+      return JSON.parse(sessionStorage.getItem(GROUP_TASK_KEY) || 'null');
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (IS_DEMO) return;
+    try {
+      sessionStorage.setItem(GROUP_TASK_KEY, JSON.stringify(savedGroupTask));
+    } catch {}
+  }, [savedGroupTask]);
+  // Once the group's dishes are taken out of the bag, the next order is not the group's.
+  const groupTask = savedGroupTask?.step === 'paying' && !cart.some(isGroupLine) ? null : savedGroupTask;
   // Same id until an order goes through, so a retry on a bad connection cannot order twice.
   const checkoutId = useRef(newCheckoutId());
   const [appliedPromo, setAppliedPromo] = useState<string>('');
-  const [promoDiscount, setPromoDiscount] = useState<number>(0);
+  const [promoValue, setPromoDiscount] = useState<number>(0);
   const [activeOrder, setActiveOrderState] = useState<Order | null>(IS_LIVE ? null : orders[0] || null);
   const activeOrderIdRef = useRef<string | null>(activeOrder?.id ?? null);
   const setActiveOrder = useCallback((order: Order | null) => {
@@ -778,7 +820,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return next;
       });
     } catch {
-      /* Account tab shows its own error state. */
+      /* Profile tab shows its own error state. */
     }
   }, []);
 
@@ -790,11 +832,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {}
   };
 
+  const clearCart = () => {
+    setCart([]);
+    setAppliedPromo('');
+    setPromoDiscount(0);
+  };
+
   const signOut = useCallback(() => {
     // Sent with the token before it is dropped.
     if (IS_LIVE && session?.role === 'driver') api.setDriverOnline(false).catch(() => undefined);
     api.logout();
-    setCart([]);
+    clearCart();
+    setGroupTask(null);
     setAccount(null);
     setInboxUnread(0);
     setSession(null);
@@ -828,6 +877,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setOrders([]);
       setActiveOrder(null);
       setAccount(null);
+      setGroupTask(null);
+      setAppliedPromo('');
+      setPromoDiscount(0);
       forgetCustomer();
       showNotice('Your session ended. Please sign in again.', 'info');
     });
@@ -897,6 +949,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (n.kind === 'wallet' || n.kind === 'referral') refreshAccount();
         // Order progress already shows on the tracking screen.
         if (n.kind !== 'order') showNotice(n.title, 'info');
+      });
+      socket.on('GROUP_CART', (g: unknown) => {
+        window.dispatchEvent(new CustomEvent('freshbite:group-cart', { detail: g }));
       });
       socket.on('SUPPORT_TICKET', (t: unknown) => {
         window.dispatchEvent(new CustomEvent('freshbite:support-ticket', { detail: t }));
@@ -1177,24 +1232,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     saveProducts(updated);
   };
 
-  const addToCart = (item: SelectedCartItem) => {
-    setCart((prev) => {
-      const idx = prev.findIndex(
-        (i) =>
-          i.product.id === item.product.id &&
-          i.selectedSize.name === item.selectedSize.name &&
-          JSON.stringify(i.selectedAddons) === JSON.stringify(item.selectedAddons)
-      );
-      if (idx > -1) {
-        const updated = [...prev];
-        const newQty = updated[idx].quantity + item.quantity;
-        updated[idx].quantity = newQty;
-        updated[idx].lineTotal = updated[idx].unitPrice * newQty;
-        return updated;
-      }
-      return [...prev, item];
-    });
+  const addLinesToCart = (lines: SelectedCartItem[]) => {
+    setCart((prev) =>
+      lines.reduce((cart, item) => {
+        // The note counts too: "no onions" and "For Kojo" must not be lost in another line.
+        // Group dishes stay as they were picked, so the bag still matches the group.
+        const same = !isGroupLine(item) && cart.find(
+          (i) =>
+            i.product.id === item.product.id &&
+            i.selectedSize.name === item.selectedSize.name &&
+            JSON.stringify(i.selectedAddons) === JSON.stringify(item.selectedAddons) &&
+            (i.specialInstructions || '') === (item.specialInstructions || '')
+        );
+        if (!same) return [...cart, item];
+        const quantity = Math.min(MAX_PER_LINE, same.quantity + item.quantity);
+        return cart.map((i) => (i === same ? { ...i, quantity, lineTotal: i.unitPrice * quantity } : i));
+      }, prev)
+    );
   };
+  const addToCart = (item: SelectedCartItem) => addLinesToCart([item]);
 
   const removeFromCart = (cartItemId: string) => {
     setCart((prev) => prev.filter((i) => i.cartItemId !== cartItemId));
@@ -1215,13 +1271,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const clearCart = () => {
-    setCart([]);
-    setAppliedPromo('');
-    setPromoDiscount(0);
-  };
-
   const cartSubtotal = cart.reduce((acc, item) => acc + item.lineTotal, 0);
+  // As on the server: a voucher comes off the food, never off the delivery fee.
+  const promoDiscount = Math.min(promoValue, cartSubtotal);
   const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
   const baseFee = IS_LIVE ? storeConfig?.deliveryFeeGhs ?? 10 : adminProfile?.baseDeliveryFeeGhs ?? 10.0;
   const deliveryFee = cartSubtotal > 0 ? (appliedPromo === 'FREEDELIVERY' ? 0 : baseFee) : 0;
@@ -1231,6 +1283,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const upper = code.trim().toUpperCase();
     if (PROMO_CODES[upper]) {
       setAppliedPromo(upper);
+      // Free delivery already takes the fee off; counting it as a discount too would show a total lower than we charge.
+      if (upper === 'FREEDELIVERY') {
+        setPromoDiscount(0);
+        return { success: true, message: 'Promo applied: free delivery!' };
+      }
       setPromoDiscount(PROMO_CODES[upper]);
       return { success: true, message: `Promo applied: GHS ${PROMO_CODES[upper]} OFF!` };
     }
@@ -1268,11 +1325,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         useWalletCredit: details.useWalletCredit || undefined,
         billToBusiness: details.billToBusiness || undefined,
         recipient: details.recipient,
-        clientRequestId: checkoutId.current
+        clientRequestId: checkoutId.current,
+        groupCartId: groupTask?.step === 'paying' ? groupTask.id : undefined
       });
       checkoutId.current = newCheckoutId();
       if (details.useWalletCredit || details.billToBusiness) refreshAccount();
       setOrderFor(null);
+      setGroupTask(null);
       upsertOrder(order);
       setActiveOrder(order);
       clearCart();
@@ -1341,6 +1400,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveOrder(newOrder);
     clearCart();
     setOrderFor(null);
+    if (groupTask?.step === 'paying') markDemoGroupOrdered(groupTask.id, orderNumber);
+    setGroupTask(null);
 
     broadcastSync('NEW_ORDER_ALERT', { orderId: newOrder.id });
     setKitchenNewOrderAlert(true);
@@ -1567,6 +1628,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteProduct,
         cart,
         addToCart,
+        addLinesToCart,
+        groupTask,
+        setGroupTask,
         removeFromCart,
         updateCartQuantity,
         clearCart,

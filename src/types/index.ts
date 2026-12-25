@@ -164,6 +164,10 @@ export interface CustomerProfile {
   simpleMode?: boolean;
   /** When the privacy checkup was last completed (ISO). */
   privacyCheckupAt?: string | null;
+  /** Which drawn picture they chose (see AvatarArt). */
+  avatar?: string;
+  /** Dishes they hearted. */
+  favorites?: string[];
 }
 
 // 2. Kitchen / Vendor Persona (Chef Kwaku)

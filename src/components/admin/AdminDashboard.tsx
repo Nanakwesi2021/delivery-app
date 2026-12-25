@@ -49,6 +49,17 @@ import {
 } from 'lucide-react';
 import { OrderStatus, Product } from '../../types';
 
+const STATUS_LOOK: Partial<Record<OrderStatus, [string, string]>> = {
+  pending: ['New', 'bg-sun text-black'],
+  accepted: ['Preparing', 'bg-[#FFE9D6] text-[#8A3F00]'],
+  preparing: ['Preparing', 'bg-[#FFE9D6] text-[#8A3F00]'],
+  ready: ['Ready', 'bg-[#E0EDFF] text-[#1B4B94]'],
+  picked_up: ['Delivering', 'bg-[#DDF3E7] text-forest'],
+  en_route: ['Delivering', 'bg-[#DDF3E7] text-forest'],
+  delivered: ['Delivered', 'bg-[#F4F4F5] text-[#6E6E73]'],
+  declined: ['Cancelled', 'bg-red-50 text-red-700']
+};
+
 export const AdminDashboard: React.FC = () => {
   const {
     orders,
@@ -271,37 +282,25 @@ export const AdminDashboard: React.FC = () => {
   ] as const;
 
   const getStatusBadge = (status: OrderStatus) => {
-    switch (status) {
-      case 'pending':
-        return <span className="bg-black text-white px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">NEW</span>;
-      case 'accepted':
-      case 'preparing':
-        return <span className="bg-black text-white px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">PREPARING</span>;
-      case 'ready':
-        return <span className="bg-black text-white px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">{isDemo ? 'DELIVERING' : 'READY'}</span>;
-      case 'picked_up':
-      case 'en_route':
-        return <span className="bg-black text-white px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">DELIVERING</span>;
-      case 'delivered':
-        return <span className="bg-[#F6F6F6] text-[#ABABAB] px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">DELIVERED</span>;
-      case 'declined':
-        return <span className="bg-red-50 text-red-700 px-2 py-0.5 rounded-[4px] text-[10px] font-extrabold uppercase">CANCELLED</span>;
-      default:
-        return <span className="bg-[#F6F6F6] text-[#545454] px-2 py-0.5 rounded-[4px] text-[10px] font-bold uppercase">{status}</span>;
-    }
+    const [label, colour] = STATUS_LOOK[status] || [status, 'bg-[#F4F4F5] text-[#545454]'];
+    return (
+      <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${colour}`}>
+        {status === 'ready' && isDemo ? 'Delivering' : label}
+      </span>
+    );
   };
 
   return (
     <div className="flex-1 flex flex-col md:flex-row bg-[#F6F6F6] overflow-hidden text-black min-h-0">
-      {/* 7.1 BLACK SIDEBAR (220px width) — desktop/tablet only */}
-      <nav aria-label="Admin" className="hidden md:flex w-56 bg-[#000000] text-white flex-col justify-between shrink-0 p-4 select-none">
+      {/* 7.1 GREEN SIDEBAR (220px width) — desktop/tablet only */}
+      <nav aria-label="Admin" className="hidden md:flex w-60 bg-forest text-white flex-col justify-between shrink-0 p-4 select-none">
         <div className="space-y-6">
           {/* Logo */}
           <div className="flex items-center gap-2.5 px-2 pt-1">
-            <div className="w-7 h-7 bg-white text-black rounded-[6px] flex items-center justify-center font-black text-xs">
+            <div className="w-7 h-7 bg-white text-black rounded-[6px] flex items-center justify-center font-semibold text-[13px]">
               FB
             </div>
-            <span className="text-base font-extrabold tracking-tight">FreshBite</span>
+            <span className="text-base font-semibold tracking-tight">FreshBite</span>
           </div>
 
           {/* Navigation items */}
@@ -312,16 +311,16 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   key={item.id}
                   onClick={() => setActiveNav(item.id)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[8px] text-xs font-semibold transition-all ${
+                  className={`w-full flex items-center gap-3 px-3.5 min-h-[44px] rounded-full text-[15px] font-medium text-left whitespace-nowrap transition-all ${
                     isActive
-                      ? 'bg-white/10 text-white font-bold'
-                      : 'text-[#ABABAB] hover:text-white hover:bg-white/5'
+                      ? 'bg-sun text-black'
+                      : 'text-white/85 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   {item.icon}
                   <span>{item.label}</span>
                   {item.id === 'operations' && activeOrders.length > 0 && (
-                    <span className="ml-auto w-4 h-4 rounded-full bg-white text-black text-[9px] font-bold flex items-center justify-center">
+                    <span className="ml-auto min-w-[22px] h-[22px] px-1 rounded-full bg-white text-black text-[12px] font-bold flex items-center justify-center">
                       {activeOrders.length}
                     </span>
                   )}
@@ -333,12 +332,12 @@ export const AdminDashboard: React.FC = () => {
 
         {/* Admin Profile Footer */}
         <div className="pt-4 border-t border-white/10 flex items-center gap-2.5 px-2">
-          <div className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center font-bold text-xs shrink-0" aria-hidden>
+          <div className="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center font-bold text-[13px] shrink-0" aria-hidden>
             {adminProfile.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-bold text-white leading-tight truncate">{adminProfile.name}</p>
-            <p className="text-[10px] text-[#ABABAB]">Platform Admin</p>
+            <p className="text-[13px] font-bold text-white leading-tight truncate">{adminProfile.name}</p>
+            <p className="text-[13px] text-white/75">Platform Admin</p>
           </div>
         </div>
       </nav>
@@ -346,9 +345,9 @@ export const AdminDashboard: React.FC = () => {
       {/* Phone: sidebar becomes a scrollable tab strip */}
       <nav
         aria-label="Admin sections"
-        className="md:hidden bg-black text-white shrink-0 flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar"
+        className="md:hidden bg-forest text-white shrink-0 flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar"
       >
-        <div className="w-7 h-7 bg-white text-black rounded-[6px] flex items-center justify-center font-black text-[11px] shrink-0 mr-1" aria-hidden>
+        <div className="w-7 h-7 bg-white text-black rounded-[6px] flex items-center justify-center font-semibold text-[13px] shrink-0 mr-1" aria-hidden>
           FB
         </div>
         {navItems.map((item) => {
@@ -359,14 +358,14 @@ export const AdminDashboard: React.FC = () => {
               type="button"
               onClick={() => setActiveNav(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`shrink-0 flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold whitespace-nowrap ${
-                isActive ? 'bg-white text-black font-bold' : 'text-[#CFCFCF] bg-white/10'
+              className={`shrink-0 flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-[13px] font-semibold whitespace-nowrap ${
+                isActive ? 'bg-sun text-black' : 'text-white bg-white/10'
               }`}
             >
               {item.icon}
               <span>{item.label}</span>
               {item.id === 'operations' && activeOrders.length > 0 && (
-                <span className={`w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center ${isActive ? 'bg-black text-white' : 'bg-white text-black'}`}>
+                <span className={`min-w-[20px] h-5 px-1 rounded-full text-[12px] font-bold flex items-center justify-center ${isActive ? 'bg-forest text-white' : 'bg-white text-black'}`}>
                   {activeOrders.length}
                 </span>
               )}
@@ -380,25 +379,25 @@ export const AdminDashboard: React.FC = () => {
         {/* Top Bar */}
         <div className="h-14 bg-white border-b border-[#F0F0F0] px-4 md:px-6 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <h1 className="text-base font-extrabold text-[#000000] truncate">
+            <h1 className="text-[20px] font-semibold text-[#000000] truncate">
               {navItems.find((n) => n.id === activeNav)?.label}
             </h1>
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-black text-white rounded-[100px] text-[11px] font-bold">
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-forest text-white rounded-[100px] text-[13px] font-bold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#06C167] animate-pulse" />
-              <span>Live Operations</span>
+              <span>Live</span>
             </div>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
             {activeNav === 'operations' && <div className="relative hidden sm:block">
-              <Search className="w-3.5 h-3.5 text-[#ABABAB] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
+              <Search className="w-3.5 h-3.5 text-[#6E6E73] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
               <input
                 type="search"
                 aria-label="Search orders by number, customer, phone or rider"
                 placeholder="Order, customer, rider"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-44 lg:w-56 text-xs bg-[#F6F6F6] pl-9 pr-3 py-1.5 rounded-[100px] border border-[#F0F0F0] focus:outline-none"
+                className="w-44 lg:w-56 text-[13px] bg-[#F6F6F6] pl-9 pr-3 py-1.5 rounded-[100px] border border-[#F0F0F0] focus:outline-none"
               />
             </div>}
             <SignOutButton className="w-10 h-10 rounded-full bg-[#F6F6F6] text-black" />
@@ -410,36 +409,36 @@ export const AdminDashboard: React.FC = () => {
           <div className="flex-1 scroll-area p-4 md:p-6 space-y-6 no-scrollbar">
             {/* KPI Cards (Section 7.2) */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-              <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0] shadow-xs">
-                <span className="text-xs text-[#ABABAB] block font-medium">Active Orders</span>
-                <p className="text-2xl font-black text-[#000000] mt-1">{activeOrders.length}</p>
-                <span className="text-[10px] text-[#06C167] font-semibold mt-1 block">
+              <div className="bg-[#FFF3E0] p-4 rounded-[16px]">
+                <span className="text-[14px] text-[#3A3A3C] block font-medium">Active Orders</span>
+                <p className="text-[26px] leading-tight font-semibold text-[#000000] mt-1">{activeOrders.length}</p>
+                <span className="text-[12px] text-[#0B7A4B] font-semibold mt-1 block">
                   Real-time kitchen stream
                 </span>
               </div>
 
-              <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0] shadow-xs">
-                <span className="text-xs text-[#ABABAB] block font-medium">Avg. Prep Time</span>
-                <p className="text-2xl font-black text-[#000000] mt-1">{avgPrepMins === null ? '—' : `${avgPrepMins} min`}</p>
-                <span className="text-[10px] text-[#545454] mt-1 block">
+              <div className="bg-[#EFEFFF] p-4 rounded-[16px]">
+                <span className="text-[14px] text-[#3A3A3C] block font-medium">Avg. Prep Time</span>
+                <p className="text-[26px] leading-tight font-semibold text-[#000000] mt-1">{avgPrepMins === null ? '—' : `${avgPrepMins} min`}</p>
+                <span className="text-[12px] text-[#3A3A3C] mt-1 block">
                   Target: &lt; 20 min
                 </span>
               </div>
 
-              <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0] shadow-xs">
-                <span className="text-xs text-[#ABABAB] block font-medium">Today's Revenue</span>
-                <p className="text-2xl font-black text-[#000000] mt-1">GHS {todayRevenue.toFixed(2)}</p>
-                <span className="text-[10px] text-[#06C167] font-semibold mt-1 block">
+              <div className="bg-[#E3F4EB] p-4 rounded-[16px]">
+                <span className="text-[14px] text-[#3A3A3C] block font-medium">Today's Revenue</span>
+                <p className="text-[26px] leading-tight font-semibold text-[#000000] mt-1">GHS {todayRevenue.toFixed(2)}</p>
+                <span className="text-[12px] text-[#0B7A4B] font-semibold mt-1 block">
                   {isDemo ? '+24% vs yesterday' : `${todaysOrders.length} order${todaysOrders.length === 1 ? '' : 's'} today`}
                 </span>
               </div>
 
-              <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0] shadow-xs">
-                <span className="text-xs text-[#ABABAB] block font-medium">Online Drivers</span>
-                <p className="text-2xl font-black text-[#000000] mt-1">
+              <div className="bg-[#EAF5FF] p-4 rounded-[16px]">
+                <span className="text-[14px] text-[#3A3A3C] block font-medium">Online Drivers</span>
+                <p className="text-[26px] leading-tight font-semibold text-[#000000] mt-1">
                   {isDemo ? '12 Riders' : onlineDrivers === null ? '—' : `${onlineDrivers} Rider${onlineDrivers === 1 ? '' : 's'}`}
                 </p>
-                <span className="text-[10px] text-[#545454] mt-1 block">
+                <span className="text-[12px] text-[#3A3A3C] mt-1 block">
                   {isDemo ? '8 delivering • 4 available' : `${ridersDelivering} delivering now`}
                 </span>
               </div>
@@ -457,23 +456,23 @@ export const AdminDashboard: React.FC = () => {
               <div className="lg:col-span-7 bg-white min-w-0 overflow-hidden rounded-[16px] border border-[#F0F0F0] p-4 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-black text-[#000000] uppercase tracking-wider whitespace-nowrap">
+                    <h3 className="text-[13px] font-semibold text-[#000000] whitespace-nowrap">
                       Accra Live Fleet Command
                     </h3>
-                    <span className="flex items-center gap-1 whitespace-nowrap bg-[#34C759]/10 text-[#1F8A3B] text-[9px] font-extrabold px-2 py-0.5 rounded-full border border-[#34C759]/20">
+                    <span className="flex items-center gap-1 whitespace-nowrap bg-[#34C759]/10 text-[#0B7A4B] text-[12px] font-semibold px-2 py-0.5 rounded-full border border-[#34C759]/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#34C759] animate-pulse" />
-                      <span>GPS STREAM LIVE</span>
+                      <span>GPS live</span>
                     </span>
                   </div>
 
                   {/* Legend */}
-                  <div className="flex items-center gap-3 text-[10px] text-[#545454] whitespace-nowrap">
+                  <div className="flex items-center gap-3 text-[12px] text-[#545454] whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
-                      <div className="w-2.5 h-2.5 rounded-full bg-[#34C759]" />
+                      <div className="w-2.5 h-2.5 rounded-full bg-forest" />
                       <span className="font-semibold text-black">Delivering (3)</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <div className="w-2.5 h-2.5 rounded-full bg-[#007AFF]" />
+                      <div className="w-2.5 h-2.5 rounded-full bg-[#2563B8]" />
                       <span className="font-semibold text-black">Available (1)</span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -484,16 +483,16 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 {/* Real-time Accra Dispatch Canvas */}
-                <div className="h-80 w-full bg-[#0D0F14] rounded-[12px] relative overflow-hidden border border-black/10 shadow-inner">
+                <div className="h-80 w-full bg-[#EEF1EC] rounded-[12px] relative overflow-hidden ">
                   {/* Detailed Accra Road & Coastline Grid */}
                   <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
                     <defs>
                       <pattern id="fleetGrid" width="30" height="30" patternUnits="userSpaceOnUse">
-                        <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#181B22" strokeWidth="1" />
+                        <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#E4E8E1" strokeWidth="1" />
                       </pattern>
                       <linearGradient id="oceanGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#0B1A2F" />
-                        <stop offset="100%" stopColor="#060D17" />
+                        <stop offset="0%" stopColor="#BFE3FF" />
+                        <stop offset="100%" stopColor="#A6D6FB" />
                       </linearGradient>
                     </defs>
                     <rect width="100%" height="100%" fill="url(#fleetGrid)" />
@@ -504,30 +503,30 @@ export const AdminDashboard: React.FC = () => {
                       fill="url(#oceanGrad)"
                       opacity="0.8"
                     />
-                    <text x="300" y="305" fill="#2E4A6F" fontSize="9" fontWeight="bold" letterSpacing="2">
+                    <text x="300" y="305" fill="#2563B8" fontSize="9" fontWeight="bold" letterSpacing="2">
                       GULF OF GUINEA (ACCRA COAST)
                     </text>
 
                     {/* Major Arteries / Highways */}
                     {/* Ring Road Central */}
-                    <path d="M 0 140 Q 250 170 600 130" stroke="#2A2F3D" strokeWidth="7" fill="none" />
-                    <text x="20" y="132" fill="#525B6F" fontSize="8" fontWeight="bold">RING ROAD CENTRAL</text>
+                    <path d="M 0 140 Q 250 170 600 130" stroke="#FFFFFF" strokeWidth="7" fill="none" />
+                    <text x="20" y="132" fill="#6E6E73" fontSize="8" fontWeight="bold">RING ROAD CENTRAL</text>
 
                     {/* Liberation Road (To Airport) */}
-                    <path d="M 180 0 Q 220 150 250 320" stroke="#323849" strokeWidth="8" fill="none" />
-                    <text x="140" y="25" fill="#525B6F" fontSize="8" fontWeight="bold">LIBERATION RD</text>
+                    <path d="M 180 0 Q 220 150 250 320" stroke="#FFFFFF" strokeWidth="8" fill="none" />
+                    <text x="140" y="25" fill="#6E6E73" fontSize="8" fontWeight="bold">LIBERATION RD</text>
 
                     {/* Oxford Street (Osu) */}
-                    <path d="M 340 100 Q 320 200 300 320" stroke="#384054" strokeWidth="6" fill="none" />
-                    <text x="350" y="190" fill="#34C759" fontSize="8" fontWeight="extrabold">OXFORD ST (OSU)</text>
+                    <path d="M 340 100 Q 320 200 300 320" stroke="#FFFFFF" strokeWidth="6" fill="none" />
+                    <text x="350" y="190" fill="#0A4A35" fontSize="8" fontWeight="extrabold">OXFORD ST (OSU)</text>
 
                     {/* Independence Avenue */}
-                    <path d="M 100 20 Q 130 180 160 320" stroke="#262B37" strokeWidth="5" fill="none" />
+                    <path d="M 100 20 Q 130 180 160 320" stroke="#FFFFFF" strokeWidth="5" fill="none" />
 
                     {/* Route Polylines for Active Deliveries */}
                     <path
                       d="M 230 150 Q 280 180 320 240"
-                      stroke="#34C759"
+                      stroke="#0A4A35"
                       strokeWidth="3"
                       strokeDasharray="4,4"
                       fill="none"
@@ -535,7 +534,7 @@ export const AdminDashboard: React.FC = () => {
                     />
                     <path
                       d="M 230 150 Q 200 80 170 50"
-                      stroke="#34C759"
+                      stroke="#0A4A35"
                       strokeWidth="2.5"
                       strokeDasharray="4,4"
                       fill="none"
@@ -556,10 +555,10 @@ export const AdminDashboard: React.FC = () => {
 
                   {/* 1. FreshBite Osu Ghost Kitchen HQ */}
                   <div className="absolute top-[150px] left-[230px] -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center group cursor-pointer">
-                    <div className="w-9 h-9 rounded-full bg-black text-[#34C759] border-2 border-[#34C759] flex items-center justify-center font-black shadow-[0_0_20px_rgba(52,199,89,0.5)]">
+                    <div className="w-9 h-9 rounded-full bg-forest text-white border-2 border-white flex items-center justify-center font-semibold shadow-lg">
                       <ChefHat className="w-5 h-5" />
                     </div>
-                    <div className="bg-black/90 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full mt-1 border border-white/20 shadow-md whitespace-nowrap">
+                    <div className="bg-white text-black text-[12px] font-semibold px-2 py-0.5 rounded-full mt-1 shadow-md whitespace-nowrap">
                       FreshBite Osu Hub (HQ)
                     </div>
                   </div>
@@ -568,44 +567,44 @@ export const AdminDashboard: React.FC = () => {
                   <div className="absolute top-[240px] left-[320px] -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center group cursor-pointer">
                     <div className="relative">
                       <div className="w-8 h-8 rounded-full bg-[#34C759]/30 animate-radar-pulse absolute -inset-0" />
-                      <div className="w-7 h-7 rounded-full bg-black text-[#34C759] border-2 border-[#34C759] flex items-center justify-center shadow-lg relative z-10">
+                      <div className="w-7 h-7 rounded-full bg-forest text-white border-2 border-white flex items-center justify-center shadow-lg relative z-10">
                         <Bike className="w-4 h-4" />
                       </div>
                     </div>
-                    <div className="bg-black/90 text-[#34C759] text-[9px] font-black px-1.5 py-0.2 rounded-full mt-0.5 border border-[#34C759]/40 shadow-md whitespace-nowrap">
+                    <div className="bg-white text-forest text-[12px] font-semibold px-1.5 py-0.2 rounded-full mt-0.5 shadow-md whitespace-nowrap">
                       Kwame • 34 km/h
                     </div>
                   </div>
 
                   {/* 3. Kofi Boateng (Available on Standby) */}
                   <div className="absolute top-[120px] left-[370px] -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center group cursor-pointer">
-                    <div className="w-7 h-7 rounded-full bg-black text-[#007AFF] border-2 border-[#007AFF] flex items-center justify-center shadow-md">
+                    <div className="w-7 h-7 rounded-full bg-[#2563B8] text-white border-2 border-white flex items-center justify-center shadow-md">
                       <Bike className="w-3.5 h-3.5" />
                     </div>
-                    <div className="bg-black/90 text-[#007AFF] text-[9px] font-bold px-1.5 py-0.2 rounded-full mt-0.5 border border-[#007AFF]/40 shadow-md whitespace-nowrap">
+                    <div className="bg-white text-[#2563B8] text-[12px] font-bold px-1.5 py-0.2 rounded-full mt-0.5 shadow-md whitespace-nowrap">
                       Kofi (Standby)
                     </div>
                   </div>
 
                   {/* 4. Ama Darko (En Route to Airport City) */}
                   <div className="absolute top-[50px] left-[170px] -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center group cursor-pointer">
-                    <div className="w-7 h-7 rounded-full bg-black text-[#34C759] border-2 border-[#34C759] flex items-center justify-center shadow-md">
+                    <div className="w-7 h-7 rounded-full bg-forest text-white border-2 border-white flex items-center justify-center shadow-md">
                       <Bike className="w-3.5 h-3.5" />
                     </div>
-                    <div className="bg-black/90 text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full mt-0.5 border border-white/20 shadow-md whitespace-nowrap">
+                    <div className="bg-white text-black text-[12px] font-bold px-1.5 py-0.2 rounded-full mt-0.5 shadow-md whitespace-nowrap">
                       Ama • Airport City
                     </div>
                   </div>
 
                   {/* Live Dispatch Telemetry Bottom Bar */}
-                  <div className="absolute bottom-2 left-2 right-2 z-20 bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-[8px] border border-white/10 flex items-center justify-between text-[10px] text-white/80">
+                  <div className="absolute bottom-2 left-2 right-2 z-20 bg-white px-3 py-1.5 rounded-[12px] shadow flex items-center justify-between text-[12px] text-black">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-[#34C759] animate-pulse" />
-                      <span className="font-mono font-semibold">Cluster: Osu & Airport Zone</span>
+                      <span className="font-semibold">Cluster: Osu & Airport Zone</span>
                     </div>
-                    <div className="flex items-center gap-3 font-mono">
+                    <div className="flex items-center gap-3">
                       <span>4 Active Couriers</span>
-                      <span className="text-[#34C759]">98.4% On-Time</span>
+                      <span className="text-[#0B7A4B]">98.4% On-Time</span>
                       <span>Latency: 12ms</span>
                     </div>
                   </div>
@@ -615,45 +614,45 @@ export const AdminDashboard: React.FC = () => {
               )}
 
               {/* 7.4 Recent Orders Panel */}
-              <div className={`lg:col-span-5 bg-white min-w-0 rounded-[12px] border border-[#F0F0F0] p-4 flex flex-col shadow-xs`}>
+              <div className={`lg:col-span-5 bg-white min-w-0 rounded-[16px] border border-[#ECECEE] p-4 flex flex-col shadow-xs`}>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xs font-extrabold text-[#000000] uppercase tracking-wider">
+                  <h3 className="text-[13px] font-semibold text-[#000000]">
                     Recent Orders ({shownOrders.length})
                   </h3>
-                  <span className="text-[10px] text-[#ABABAB] font-bold">Auto-syncing</span>
+                  <span className="text-[12px] text-[#6E6E73] font-bold">Auto-syncing</span>
                 </div>
 
                 <div className="flex-1 overflow-y-auto space-y-2.5 max-h-80 no-scrollbar">
-                  {shownOrders.length === 0 && <p className="text-xs text-[#545454] py-4 text-center">No orders found.</p>}
+                  {shownOrders.length === 0 && <p className="text-[13px] text-[#545454] py-4 text-center">No orders found.</p>}
                   {shownOrders.map((ord) => (
                     <div
                       key={ord.id}
-                      className={`p-3 rounded-[8px] border border-[#F0F0F0] space-y-1.5 transition-all ${
-                        ord.status === 'delivered' && !ord.refund ? 'opacity-40 bg-[#FAFAFA]' : 'bg-white'
+                      className={`p-3 rounded-[12px] border border-[#F0F0F0] space-y-1.5 transition-all ${
+                        ord.status === 'delivered' && !ord.refund ? 'bg-[#F4F4F5]' : 'bg-white'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-[#000000]">#{ord.orderNumber}</span>
-                          <span className="text-[10px] text-[#ABABAB]">({ord.customerName})</span>
+                          <span className="text-[13px] font-bold text-[#000000]">#{ord.orderNumber}</span>
+                          <span className="text-[12px] text-[#6E6E73]">({ord.customerName})</span>
                         </div>
                         {getStatusBadge(ord.status)}
                       </div>
 
-                      <p className="text-[11px] text-[#545454] truncate">
+                      <p className="text-[13px] text-[#545454] truncate">
                         {ord.items.map((i) => `${i.quantity}x ${i.product.name}`).join(', ')}
                       </p>
 
-                      <div className="flex items-center justify-between pt-1 border-t border-[#F0F0F0] text-[11px]">
-                        <span className="font-extrabold text-[#000000]">
+                      <div className="flex items-center justify-between pt-1 border-t border-[#F0F0F0] text-[13px]">
+                        <span className="font-semibold text-[#000000]">
                           GHS {ord.total.toFixed(2)}
                         </span>
-                        <span className="text-[10px] text-[#ABABAB]">
+                        <span className="text-[12px] text-[#6E6E73]">
                           {ord.paymentMethod.toUpperCase()}
                           {!isDemo && ` • ${ord.paymentStatus === 'paid' ? 'paid' : 'not paid'}`}
                         </span>
                       </div>
-                      {!isDemo && ord.driver && <p className="text-[11px] text-[#545454]">Rider: {ord.driver.name}</p>}
+                      {!isDemo && ord.driver && <p className="text-[13px] text-[#545454]">Rider: {ord.driver.name}</p>}
                       {!isDemo && <LiveOrderActions order={ord} />}
                     </div>
                   ))}
@@ -669,13 +668,13 @@ export const AdminDashboard: React.FC = () => {
             {/* Top Header & Actions */}
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-extrabold text-[#000000]">Ghost Kitchen Menu Manager</h3>
-                <p className="text-xs text-[#545454]">Add new dishes, edit pricing, or toggle stock in real-time</p>
+                <h3 className="text-base font-semibold text-[#000000]">Ghost Kitchen Menu Manager</h3>
+                <p className="text-[13px] text-[#545454]">Add new dishes, edit pricing, or toggle stock in real-time</p>
               </div>
 
               <button
                 onClick={openAddModal}
-                className="bg-black text-white px-4 py-2 rounded-[8px] text-xs font-bold flex items-center gap-1.5 shadow-xs hover:bg-neutral-800 active:scale-95 transition-all"
+                className="bg-forest text-white px-4 py-2 rounded-[12px] text-[13px] font-bold flex items-center gap-1.5 shadow-xs hover:bg-[#0F6047] active:scale-95 transition-all"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add New Dish</span>
@@ -689,9 +688,9 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     key={cat}
                     onClick={() => setMenuCategoryFilter(cat)}
-                    className={`px-3 py-1.5 rounded-[100px] text-xs font-bold transition-all ${
+                    className={`px-3 py-1.5 rounded-[100px] text-[13px] font-bold transition-all ${
                       menuCategoryFilter === cat
-                        ? 'bg-black text-white shadow-xs'
+                        ? 'bg-forest text-white shadow-xs'
                         : 'bg-white text-[#545454] border border-[#F0F0F0] hover:bg-[#F6F6F6]'
                     }`}
                   >
@@ -701,13 +700,13 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#ABABAB]" />
+                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#6E6E73]" />
                 <input
                   type="text"
                   placeholder="Search dishes..."
                   value={menuSearchQuery}
                   onChange={(e) => setMenuSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 bg-white border border-[#F0F0F0] rounded-[8px] text-xs font-medium focus:outline-none focus:border-black"
+                  className="w-full pl-8 pr-3 py-1.5 bg-white border border-[#F0F0F0] rounded-[12px] text-[13px] font-medium focus:outline-none focus:border-forest"
                 />
               </div>
             </div>
@@ -725,7 +724,7 @@ export const AdminDashboard: React.FC = () => {
                 .map((prod) => (
                   <div
                     key={prod.id}
-                    className="p-4 bg-white rounded-[12px] border border-[#F0F0F0] flex items-center justify-between gap-3 shadow-xs hover:border-[#E0E0E0] transition-colors"
+                    className="p-4 bg-white rounded-[16px] border border-[#ECECEE] flex items-center justify-between gap-3 shadow-xs hover:border-[#E0E0E0] transition-colors"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div className="w-14 h-14 rounded-[10px] overflow-hidden bg-[#F6F6F6] shrink-0 border border-[#F0F0F0]">
@@ -741,15 +740,15 @@ export const AdminDashboard: React.FC = () => {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <h4 className="text-xs font-bold text-[#000000] truncate">{prod.name}</h4>
-                          <span className="text-[9px] font-bold bg-[#F6F6F6] text-[#545454] px-1.5 py-0.2 rounded shrink-0">
+                          <h4 className="text-[13px] font-bold text-[#000000] truncate">{prod.name}</h4>
+                          <span className="text-[12px] font-bold bg-[#F6F6F6] text-[#545454] px-1.5 py-0.2 rounded shrink-0">
                             {prod.category}
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#545454] truncate max-w-[160px] sm:max-w-[200px] mt-0.5">
+                        <p className="text-[13px] text-[#545454] truncate max-w-[160px] sm:max-w-[200px] mt-0.5">
                           {prod.description}
                         </p>
-                        <span className="text-xs font-extrabold text-[#000000] block mt-1">
+                        <span className="text-[13px] font-semibold text-[#000000] block mt-1">
                           GHS {prod.price.toFixed(2)}
                         </span>
                       </div>
@@ -759,10 +758,10 @@ export const AdminDashboard: React.FC = () => {
                       {/* In Stock / Sold Out Toggle */}
                       <button
                         onClick={() => toggleProductAvailability(prod.id)}
-                        className={`px-2.5 py-1.5 rounded-[100px] text-[11px] font-bold transition-all ${
+                        className={`px-2.5 py-1.5 rounded-[100px] text-[13px] font-bold transition-all ${
                           prod.isAvailable
-                            ? 'bg-black text-white hover:bg-neutral-800'
-                            : 'bg-[#F6F6F6] text-[#ABABAB] hover:bg-[#EAEAEA]'
+                            ? 'bg-forest text-white hover:bg-[#0F6047]'
+                            : 'bg-[#F6F6F6] text-[#6E6E73] hover:bg-[#EAEAEA]'
                         }`}
                         title={prod.isAvailable ? 'Click to mark Sold Out' : 'Click to mark In Stock'}
                       >
@@ -772,7 +771,7 @@ export const AdminDashboard: React.FC = () => {
                       {/* Edit Button */}
                       <button
                         onClick={() => openEditModal(prod)}
-                        className="w-8 h-8 rounded-[8px] bg-[#F6F6F6] hover:bg-black hover:text-white text-black flex items-center justify-center transition-colors"
+                        className="w-8 h-8 rounded-[12px] bg-[#F6F6F6] hover:bg-forest hover:text-white text-black flex items-center justify-center transition-colors"
                         title="Edit Dish"
                         aria-label={`Edit ${prod.name}`}
                       >
@@ -782,7 +781,7 @@ export const AdminDashboard: React.FC = () => {
                       {/* Delete Button */}
                       <button
                         onClick={() => setDeleteConfirmId(prod.id)}
-                        className="w-8 h-8 rounded-[8px] bg-[#F6F6F6] hover:bg-red-600 hover:text-white text-[#ABABAB] flex items-center justify-center transition-colors"
+                        className="w-8 h-8 rounded-[12px] bg-[#F6F6F6] hover:bg-red-600 hover:text-white text-[#6E6E73] flex items-center justify-center transition-colors"
                         title="Delete Dish"
                         aria-label={`Delete ${prod.name}`}
                       >
@@ -798,7 +797,7 @@ export const AdminDashboard: React.FC = () => {
         {/* DRIVERS TAB */}
         {activeNav === 'support' &&
           (isDemo ? (
-            <div className="flex-1 p-6 text-xs text-[#545454]">Customer help requests appear here when the app is connected to the live backend.</div>
+            <div className="flex-1 p-6 text-[13px] text-[#545454]">Customer help requests appear here when the app is connected to the live backend.</div>
           ) : (
             <AdminSupport />
           ))}
@@ -807,7 +806,7 @@ export const AdminDashboard: React.FC = () => {
 
         {activeNav === 'drivers' && isDemo && (
           <div className="flex-1 scroll-area p-4 md:p-6 space-y-4 no-scrollbar">
-            <h3 className="text-base font-extrabold text-[#000000]">Dedicated Rider Fleet</h3>
+            <h3 className="text-base font-semibold text-[#000000]">Dedicated Rider Fleet</h3>
             <div className="space-y-3">
               {[
                 { name: 'Kwame Mensah', plate: 'GE-4921-23', status: 'Delivering', trips: 8, rating: 4.95 },
@@ -817,27 +816,27 @@ export const AdminDashboard: React.FC = () => {
               ].map((drv, idx) => (
                 <div
                   key={idx}
-                  className="p-4 bg-white rounded-[12px] border border-[#F0F0F0] flex items-center justify-between shadow-xs"
+                  className="p-4 bg-white rounded-[16px] border border-[#ECECEE] flex items-center justify-between shadow-xs"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[#F6F6F6] flex items-center justify-center font-bold text-xs">
+                    <div className="w-10 h-10 rounded-full bg-[#F6F6F6] flex items-center justify-center font-bold text-[13px]">
                       {drv.name.split(' ').map((n) => n[0]).join('')}
                     </div>
                     <div>
-                      <h4 className="text-xs font-bold text-[#000000]">{drv.name}</h4>
-                      <p className="text-[10px] text-[#545454]">{drv.plate} • {drv.trips} deliveries today</p>
+                      <h4 className="text-[13px] font-bold text-[#000000]">{drv.name}</h4>
+                      <p className="text-[12px] text-[#545454]">{drv.plate} • {drv.trips} deliveries today</p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="text-xs font-bold text-black">{drv.rating} ★</span>
+                    <span className="text-[13px] font-bold text-black">{drv.rating} ★</span>
                     <span
-                      className={`text-[10px] font-bold px-2.5 py-1 rounded-[100px] uppercase ${
+                      className={`text-[12px] font-bold px-2.5 py-1 rounded-[100px] ${
                         drv.status === 'Delivering'
                           ? 'bg-[#545454] text-white'
                           : drv.status === 'Available'
-                          ? 'bg-black text-white'
-                          : 'bg-[#F6F6F6] text-[#ABABAB]'
+                          ? 'bg-forest text-white'
+                          : 'bg-[#F6F6F6] text-[#6E6E73]'
                       }`}
                     >
                       {drv.status}
@@ -855,22 +854,22 @@ export const AdminDashboard: React.FC = () => {
         {activeNav === 'settings' && !isDemo && <LiveSettings />}
         {activeNav === 'analytics' && isDemo && (
           <div className="flex-1 scroll-area p-4 md:p-6 space-y-4 no-scrollbar">
-            <h3 className="text-base font-extrabold text-[#000000]">Performance & Revenue Metrics</h3>
+            <h3 className="text-base font-semibold text-[#000000]">Performance & Revenue Metrics</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
-              <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0]">
-                <span className="text-xs text-[#ABABAB] font-bold">Top Selling Item</span>
-                <p className="text-sm font-extrabold text-[#000000] mt-1">Crispy Spiced Kelewele</p>
-                <p className="text-[10px] text-[#545454] mt-0.5">920 units sold</p>
+              <div className="bg-white p-4 rounded-[16px] border border-[#ECECEE]">
+                <span className="text-[13px] text-[#6E6E73] font-bold">Top Selling Item</span>
+                <p className="text-sm font-semibold text-[#000000] mt-1">Crispy Spiced Kelewele</p>
+                <p className="text-[12px] text-[#545454] mt-0.5">920 units sold</p>
               </div>
-              <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0]">
-                <span className="text-xs text-[#ABABAB] font-bold">Avg Order Value</span>
-                <p className="text-sm font-extrabold text-[#000000] mt-1">GHS 64.50</p>
-                <p className="text-[10px] text-[#06C167] font-semibold mt-0.5">+12% vs market</p>
+              <div className="bg-white p-4 rounded-[16px] border border-[#ECECEE]">
+                <span className="text-[13px] text-[#6E6E73] font-bold">Avg Order Value</span>
+                <p className="text-sm font-semibold text-[#000000] mt-1">GHS 64.50</p>
+                <p className="text-[12px] text-[#0B7A4B] font-semibold mt-0.5">+12% vs market</p>
               </div>
-              <div className="bg-white p-4 rounded-[12px] border border-[#F0F0F0]">
-                <span className="text-xs text-[#ABABAB] font-bold">MoMo Payment Share</span>
-                <p className="text-sm font-extrabold text-[#000000] mt-1">84.2% MTN MoMo</p>
-                <p className="text-[10px] text-[#545454] mt-0.5">11.8% Card, 4.0% Cash</p>
+              <div className="bg-white p-4 rounded-[16px] border border-[#ECECEE]">
+                <span className="text-[13px] text-[#6E6E73] font-bold">MoMo Payment Share</span>
+                <p className="text-sm font-semibold text-[#000000] mt-1">84.2% MTN MoMo</p>
+                <p className="text-[12px] text-[#545454] mt-0.5">11.8% Card, 4.0% Cash</p>
               </div>
             </div>
           </div>
@@ -880,12 +879,12 @@ export const AdminDashboard: React.FC = () => {
         {activeNav === 'customers' && isDemo && (
           <div className="flex-1 scroll-area p-4 md:p-6 space-y-4 no-scrollbar">
             <div>
-              <h3 className="text-base font-extrabold text-[#000000]">Registered Customer Directory</h3>
-              <p className="text-xs text-[#545454]">Active customers ordering in Greater Accra</p>
+              <h3 className="text-base font-semibold text-[#000000]">Registered Customer Directory</h3>
+              <p className="text-[13px] text-[#545454]">Active customers ordering in Greater Accra</p>
             </div>
 
-            <div className="bg-white rounded-[12px] border border-[#F0F0F0] overflow-x-auto shadow-xs">
-              <table className="w-full min-w-[560px] text-left text-xs">
+            <div className="bg-white rounded-[16px] border border-[#ECECEE] overflow-x-auto shadow-xs">
+              <table className="w-full min-w-[560px] text-left text-[13px]">
                 <thead className="bg-[#F6F6F6] text-[#545454] font-bold border-b border-[#F0F0F0]">
                   <tr>
                     <th className="p-3.5">Customer Name</th>
@@ -904,16 +903,16 @@ export const AdminDashboard: React.FC = () => {
                   ].map((cust, idx) => (
                     <tr key={idx} className="hover:bg-[#FAFAFA]">
                       <td className="p-3.5 font-bold text-black flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-black text-white flex items-center justify-center text-[10px]">
+                        <div className="w-6 h-6 rounded-full bg-forest text-white flex items-center justify-center text-[12px]">
                           {cust.name[0]}
                         </div>
                         <span>{cust.name}</span>
                       </td>
-                      <td className="p-3.5 font-mono text-[#545454]">{cust.phone}</td>
+                      <td className="p-3.5 text-[#545454]">{cust.phone}</td>
                       <td className="p-3.5 text-[#545454]">{cust.loc}</td>
                       <td className="p-3.5 font-bold text-black">{cust.orders} orders</td>
                       <td className="p-3.5">
-                        <span className="bg-[#06C167]/15 text-black px-2 py-0.5 rounded-full text-[10px] font-bold">
+                        <span className="bg-[#06C167]/15 text-black px-2 py-0.5 rounded-full text-[12px] font-bold">
                           {cust.status}
                         </span>
                       </td>
@@ -931,12 +930,12 @@ export const AdminDashboard: React.FC = () => {
             {/* Header & Save Confirmation Toast */}
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-extrabold text-[#000000]">Platform Owner & System Settings</h3>
-                <p className="text-xs text-[#545454]">Ghana Operations, GhIPSS Payment Gateways, Dispatch & Fleet Routing</p>
+                <h3 className="text-base font-semibold text-[#000000]">Platform Owner & System Settings</h3>
+                <p className="text-[13px] text-[#545454]">Ghana Operations, GhIPSS Payment Gateways, Dispatch & Fleet Routing</p>
               </div>
 
               {settingsSavedToast && (
-                <div className="flex items-center gap-2 bg-[#34C759] text-black px-4 py-2 rounded-[10px] text-xs font-black shadow-lg animate-bounce">
+                <div className="flex items-center gap-2 bg-[#34C759] text-black px-4 py-2 rounded-[10px] text-[13px] font-semibold shadow-lg animate-bounce">
                   <CheckCircle className="w-4 h-4 stroke-[3]" />
                   <span>Platform Settings Saved & Synced Live!</span>
                 </div>
@@ -946,26 +945,26 @@ export const AdminDashboard: React.FC = () => {
             {/* 1. Admin Profile & Ownership Card */}
             <div className="p-5 rounded-[16px] bg-white border border-[#F0F0F0] flex items-center justify-between shadow-xs">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-full bg-black text-white flex items-center justify-center font-black text-base shadow-md">
+                <div className="w-14 h-14 rounded-full bg-forest text-white flex items-center justify-center font-semibold text-base shadow-md">
                   BE
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h4 className="text-sm font-extrabold text-black">Barnabas Eshun</h4>
-                    <span className="bg-black text-white text-[9px] font-black px-2.5 py-0.5 rounded-full">
+                    <h4 className="text-sm font-semibold text-black">Barnabas Eshun</h4>
+                    <span className="bg-forest text-white text-[12px] font-semibold px-2.5 py-0.5 rounded-full">
                       Super Admin
                     </span>
                   </div>
-                  <p className="text-xs text-[#545454] mt-0.5">Platform Owner & Operations Director</p>
-                  <p className="text-[11px] text-[#8E8E93] mt-0.5">
+                  <p className="text-[13px] text-[#545454] mt-0.5">Platform Owner & Operations Director</p>
+                  <p className="text-[13px] text-[#6E6E73] mt-0.5">
                     barnabas@freshbite.gh • +233 24 555 0192 • Hub: Osu Oxford St
                   </p>
                 </div>
               </div>
 
               <div className="text-right">
-                <span className="text-[10px] font-bold text-[#8E8E93] block">OPERATIONS CLUSTER</span>
-                <span className="text-xs font-extrabold text-[#34C759] flex items-center gap-1 justify-end mt-0.5">
+                <span className="text-[12px] font-bold text-[#6E6E73] block">OPERATIONS CLUSTER</span>
+                <span className="text-[13px] font-semibold text-[#0B7A4B] flex items-center gap-1 justify-end mt-0.5">
                   <span className="w-2 h-2 rounded-full bg-[#34C759] animate-pulse" />
                   Accra Central (Active)
                 </span>
@@ -977,53 +976,53 @@ export const AdminDashboard: React.FC = () => {
               <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-3">
                 <div className="flex items-center gap-2">
                   <DollarSign className="w-4 h-4 text-black" />
-                  <h4 className="text-xs font-black text-black uppercase tracking-wider">
+                  <h4 className="text-[13px] font-semibold text-black">
                     Ghana Delivery Pricing & Surge Matrix (GHS)
                   </h4>
                 </div>
-                <span className="text-[10px] text-[#8E8E93] font-semibold">Live Algorithm</span>
+                <span className="text-[12px] text-[#6E6E73] font-semibold">Live Algorithm</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-[13px]">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#545454] mb-1">Base Delivery Fee (GHS)</label>
-                  <input
+                  <label htmlFor="admind-base-delivery-fee-ghs" className="block text-[13px] font-bold text-[#545454] mb-1">Base Delivery Fee (GHS)</label>
+                  <input id="admind-base-delivery-fee-ghs"
                     type="number"
                     step="0.5"
                     value={baseDeliveryFee}
                     onChange={(e) => setBaseDeliveryFee(Number(e.target.value))}
-                    className="w-full font-bold px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                    className="w-full font-bold px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                   />
-                  <span className="text-[10px] text-[#8E8E93] mt-0.5 block">Default fee for first 2 km</span>
+                  <span className="text-[12px] text-[#6E6E73] mt-0.5 block">Default fee for first 2 km</span>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-[#545454] mb-1">Per-Kilometer Distance Rate (GHS/km)</label>
-                  <input
+                  <label htmlFor="admind-per-kilometer-distance-rate-ghs-km" className="block text-[13px] font-bold text-[#545454] mb-1">Per-Kilometer Distance Rate (GHS/km)</label>
+                  <input id="admind-per-kilometer-distance-rate-ghs-km"
                     type="number"
                     step="0.1"
                     value={perKmRate}
                     onChange={(e) => setPerKmRate(Number(e.target.value))}
-                    className="w-full font-bold px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                    className="w-full font-bold px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                   />
-                  <span className="text-[10px] text-[#8E8E93] mt-0.5 block">Applied after 2.0 km baseline</span>
+                  <span className="text-[12px] text-[#6E6E73] mt-0.5 block">Applied after 2.0 km baseline</span>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-[#545454] mb-1">Free Delivery Threshold (GHS)</label>
-                  <input
+                  <label htmlFor="admind-free-delivery-threshold-ghs" className="block text-[13px] font-bold text-[#545454] mb-1">Free Delivery Threshold (GHS)</label>
+                  <input id="admind-free-delivery-threshold-ghs"
                     type="number"
                     value={freeDeliveryThreshold}
                     onChange={(e) => setFreeDeliveryThreshold(Number(e.target.value))}
-                    className="w-full font-bold px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                    className="w-full font-bold px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                   />
-                  <span className="text-[10px] text-[#8E8E93] mt-0.5 block">Free delivery above this basket size</span>
+                  <span className="text-[12px] text-[#6E6E73] mt-0.5 block">Free delivery above this basket size</span>
                 </div>
               </div>
 
               {/* Surge Multiplier Selectors */}
               <div className="pt-2">
-                <label className="block text-[11px] font-bold text-[#545454] mb-1.5">
+                <label className="block text-[13px] font-bold text-[#545454] mb-1.5">
                   Live Dynamic Surge Multiplier (Accra Weather & Demand)
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -1039,12 +1038,12 @@ export const AdminDashboard: React.FC = () => {
                       onClick={() => setSurgeMultiplier(s.val)}
                       className={`p-2.5 rounded-[10px] text-left border transition-all apple-press ${
                         surgeMultiplier === s.val
-                          ? 'border-black bg-black text-white shadow-sm'
+                          ? 'border-forest bg-forest text-white shadow-sm'
                           : 'border-[#F0F0F0] bg-[#F6F6F6] text-[#545454] hover:bg-[#EAEAEA]'
                       }`}
                     >
-                      <span className="text-xs font-black block">{s.label}</span>
-                      <span className={`text-[10px] mt-0.5 block ${surgeMultiplier === s.val ? 'text-white/70' : 'text-[#8E8E93]'}`}>
+                      <span className="text-[13px] font-semibold block">{s.label}</span>
+                      <span className={`text-[12px] mt-0.5 block ${surgeMultiplier === s.val ? 'text-white/70' : 'text-[#6E6E73]'}`}>
                         {s.desc}
                       </span>
                     </button>
@@ -1058,11 +1057,11 @@ export const AdminDashboard: React.FC = () => {
               <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-3">
                 <div className="flex items-center gap-2">
                   <Bike className="w-4 h-4 text-black" />
-                  <h4 className="text-xs font-black text-black uppercase tracking-wider">
+                  <h4 className="text-[13px] font-semibold text-black">
                     Dispatch Engine & Rider Matching Strategy
                   </h4>
                 </div>
-                <span className="text-[10px] text-[#34C759] font-bold">Auto-Dispatch Active</span>
+                <span className="text-[12px] text-[#0B7A4B] font-bold">Auto-Dispatch Active</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1089,44 +1088,44 @@ export const AdminDashboard: React.FC = () => {
                     onClick={() => setDispatchStrategy(strat.id as any)}
                     className={`p-3 rounded-[12px] text-left border transition-all apple-press ${
                       dispatchStrategy === strat.id
-                        ? 'border-black bg-black text-white shadow-sm'
+                        ? 'border-forest bg-forest text-white shadow-sm'
                         : 'border-[#F0F0F0] bg-[#F6F6F6] text-[#545454] hover:bg-[#EAEAEA]'
                     }`}
                   >
-                    <span className="text-xs font-black block">{strat.title}</span>
-                    <span className={`text-[10px] mt-1 block ${dispatchStrategy === strat.id ? 'text-white/70' : 'text-[#8E8E93]'}`}>
+                    <span className="text-[13px] font-semibold block">{strat.title}</span>
+                    <span className={`text-[12px] mt-1 block ${dispatchStrategy === strat.id ? 'text-white/70' : 'text-[#6E6E73]'}`}>
                       {strat.desc}
                     </span>
                   </button>
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 text-[13px]">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#545454] mb-1">
+                  <label htmlFor="admind-rider-job-offer-acceptance-timeout-secon" className="block text-[13px] font-bold text-[#545454] mb-1">
                     Rider Job Offer Acceptance Timeout (Seconds)
                   </label>
-                  <input
+                  <input id="admind-rider-job-offer-acceptance-timeout-secon"
                     type="number"
                     value={dispatchTimeoutSecs}
                     onChange={(e) => setDispatchTimeoutSecs(Number(e.target.value))}
-                    className="w-full font-bold px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                    className="w-full font-bold px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                   />
-                  <span className="text-[10px] text-[#8E8E93] mt-0.5 block">Time before offer rolls to next courier (standard 30s)</span>
+                  <span className="text-[12px] text-[#6E6E73] mt-0.5 block">Time before offer rolls to next courier (standard 30s)</span>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-[#545454] mb-1">
+                  <label htmlFor="admind-maximum-service-radius-kilometers" className="block text-[13px] font-bold text-[#545454] mb-1">
                     Maximum Service Radius (Kilometers)
                   </label>
-                  <input
+                  <input id="admind-maximum-service-radius-kilometers"
                     type="number"
                     step="0.5"
                     value={serviceRadiusKm}
                     onChange={(e) => setServiceRadiusKm(Number(e.target.value))}
-                    className="w-full font-bold px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                    className="w-full font-bold px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                   />
-                  <span className="text-[10px] text-[#8E8E93] mt-0.5 block">Radius from Osu Ghost Kitchen Hub (covers Accra central)</span>
+                  <span className="text-[12px] text-[#6E6E73] mt-0.5 block">Radius from Osu Ghost Kitchen Hub (covers Accra central)</span>
                 </div>
               </div>
             </div>
@@ -1136,24 +1135,24 @@ export const AdminDashboard: React.FC = () => {
               <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-3">
                 <div className="flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-black" />
-                  <h4 className="text-xs font-black text-black uppercase tracking-wider">
+                  <h4 className="text-[13px] font-semibold text-black">
                     GhIPSS, Paystack & Mobile Money Escrow Settings
                   </h4>
                 </div>
-                <span className="bg-[#34C759]/15 text-[#34C759] text-[10px] font-black px-2 py-0.5 rounded-full border border-[#34C759]/30">
+                <span className="bg-[#34C759]/15 text-[#0B7A4B] text-[12px] font-semibold px-2 py-0.5 rounded-full border border-[#34C759]/30">
                   Direct GhIPSS Settled
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
                 {/* Paystack Card */}
-                <div className="p-3.5 bg-[#F6F6F6] rounded-[12px] border border-[#F0F0F0] space-y-2.5">
+                <div className="p-3.5 bg-[#F6F6F6] rounded-[16px] border border-[#ECECEE] space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-black text-xs">Paystack Ghana (Cards & MoMo)</span>
+                    <span className="font-bold text-black text-[13px]">Paystack Ghana (Cards & MoMo)</span>
                     <button
                       type="button"
                       onClick={() => setPaystackLiveMode(!paystackLiveMode)}
-                      className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                      className={`text-[12px] font-semibold px-2 py-0.5 rounded-full border ${
                         paystackLiveMode
                           ? 'bg-[#34C759] text-black border-[#34C759]'
                           : 'bg-amber-400 text-black border-amber-500'
@@ -1163,18 +1162,19 @@ export const AdminDashboard: React.FC = () => {
                     </button>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-[#545454] mb-1">Webhook Endpoint</label>
+                    <label className="block text-[12px] font-bold text-[#545454] mb-1">Webhook Endpoint</label>
                     <div className="flex items-center gap-1.5">
                       <input
+                    aria-label="Paystack webhook address"
                         type="text"
                         readOnly
                         value={`${API_BASE}/payments/webhook`}
-                        className="w-full font-mono text-[10px] px-2.5 py-1.5 rounded-[6px] bg-white border border-[#E0E0E0] text-black"
+                        className="w-full text-[12px] px-2.5 py-1.5 rounded-[6px] bg-white border border-[#E0E0E0] text-black"
                       />
                       <button
                         type="button"
                         onClick={handleCopyWebhook}
-                        className="px-2.5 py-1.5 bg-black text-white text-[10px] font-bold rounded-[6px] apple-press whitespace-nowrap"
+                        className="px-2.5 py-1.5 bg-forest text-white text-[12px] font-bold rounded-[6px] apple-press whitespace-nowrap"
                       >
                         {isCopiedWebhook ? 'Copied!' : 'Copy'}
                       </button>
@@ -1183,17 +1183,17 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 {/* MoMo Auto-Settlement Card */}
-                <div className="p-3.5 bg-[#F6F6F6] rounded-[12px] border border-[#F0F0F0] space-y-2.5">
+                <div className="p-3.5 bg-[#F6F6F6] rounded-[16px] border border-[#ECECEE] space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-black text-xs">Daily MoMo Payout Schedule</span>
-                    <span className="text-[10px] font-bold text-[#34C759]">23:59 GMT (Daily)</span>
+                    <span className="font-bold text-black text-[13px]">Daily MoMo Payout Schedule</span>
+                    <span className="text-[12px] font-bold text-[#0B7A4B]">23:59 GMT (Daily)</span>
                   </div>
-                  <p className="text-[11px] text-[#545454]">
+                  <p className="text-[13px] text-[#545454]">
                     Automated batch disbursement to driver wallets (MTN MoMo, Telecel Cash & AT Money).
                   </p>
                   <div>
-                    <label className="block text-[10px] font-bold text-[#545454] mb-1">Max Cash on Delivery Limit (GHS)</label>
-                    <input
+                    <label htmlFor="admind-max-cash-on-delivery-limit-ghs" className="block text-[12px] font-bold text-[#545454] mb-1">Max Cash on Delivery Limit (GHS)</label>
+                    <input id="admind-max-cash-on-delivery-limit-ghs"
                       type="number"
                       value={maxCodLimit}
                       onChange={(e) => setMaxCodLimit(Number(e.target.value))}
@@ -1209,26 +1209,26 @@ export const AdminDashboard: React.FC = () => {
               <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-3">
                 <div className="flex items-center gap-2">
                   <MessageSquare className="w-4 h-4 text-black" />
-                  <h4 className="text-xs font-black text-black uppercase tracking-wider">
+                  <h4 className="text-[13px] font-semibold text-black">
                     Customer SMS & Live Order Tracking Links
                   </h4>
                 </div>
-                <span className="bg-[#34C759]/15 text-[#34C759] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#34C759]/30">
+                <span className="bg-[#34C759]/15 text-[#0B7A4B] text-[12px] font-bold px-2 py-0.5 rounded-full border border-[#34C759]/30">
                   Hubtel & Arkesel Connected
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13px]">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#545454] mb-1">Registered SMS Sender ID</label>
-                  <input
+                  <label htmlFor="admind-registered-sms-sender-id" className="block text-[13px] font-bold text-[#545454] mb-1">Registered SMS Sender ID</label>
+                  <input id="admind-registered-sms-sender-id"
                     type="text"
                     maxLength={11}
                     value={smsSenderId}
                     onChange={(e) => setSmsSenderId(e.target.value.toUpperCase())}
-                    className="w-full font-bold px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                    className="w-full font-bold px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                   />
-                  <span className="text-[10px] text-[#8E8E93] mt-0.5 block">Approved by National Communications Authority (NCA)</span>
+                  <span className="text-[12px] text-[#6E6E73] mt-0.5 block">Approved by National Communications Authority (NCA)</span>
                 </div>
 
                 <div className="space-y-2 pt-1">
@@ -1237,18 +1237,18 @@ export const AdminDashboard: React.FC = () => {
                       type="checkbox"
                       checked={smsTrackingLinks}
                       onChange={(e) => setSmsTrackingLinks(e.target.checked)}
-                      className="w-4 h-4 accent-black rounded cursor-pointer"
+                      className="w-4 h-4 accent-forest rounded cursor-pointer"
                     />
-                    <span className="font-bold text-black text-xs">Include Live GPS Tracking URL in SMS</span>
+                    <span className="font-bold text-black text-[13px]">Include Live GPS Tracking URL in SMS</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={kitchenSoundAlerts}
                       onChange={(e) => setKitchenSoundAlerts(e.target.checked)}
-                      className="w-4 h-4 accent-black rounded cursor-pointer"
+                      className="w-4 h-4 accent-forest rounded cursor-pointer"
                     />
-                    <span className="font-bold text-black text-xs">Enable Kitchen KDS Audio Alarm on Incoming Orders</span>
+                    <span className="font-bold text-black text-[13px]">Enable Kitchen KDS Audio Alarm on Incoming Orders</span>
                   </label>
                 </div>
               </div>
@@ -1259,24 +1259,24 @@ export const AdminDashboard: React.FC = () => {
               <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-3">
                 <div className="flex items-center gap-2">
                   <Database className="w-4 h-4 text-black" />
-                  <h4 className="text-xs font-black text-black uppercase tracking-wider">
+                  <h4 className="text-[13px] font-semibold text-black">
                     Database Health & System Backup
                   </h4>
                 </div>
-                <span className="text-[10px] font-mono text-[#8E8E93]">Node.js Express 5185 • Database: Persistent</span>
+                <span className="text-[12px] text-[#6E6E73]">Node.js Express 5185 • Database: Persistent</span>
               </div>
 
               <div className="flex items-center justify-between">
                 <div>
-                  <h5 className="text-xs font-extrabold text-black">Export Full System Snapshot</h5>
-                  <p className="text-[11px] text-[#545454] mt-0.5">
+                  <h5 className="text-[13px] font-semibold text-black">Export Full System Snapshot</h5>
+                  <p className="text-[13px] text-[#545454] mt-0.5">
                     Includes all menu catalog, active/historical orders, driver stats, and platform config as JSON.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleDownloadBackup}
-                  className="bg-[#F6F6F6] text-black border border-[#E0E0E0] hover:bg-[#EAEAEA] px-3.5 py-2 rounded-[8px] text-xs font-bold flex items-center gap-1.5 apple-press shadow-xs"
+                  className="bg-[#F6F6F6] text-black border border-[#E0E0E0] hover:bg-[#EAEAEA] px-3.5 py-2 rounded-[12px] text-[13px] font-bold flex items-center gap-1.5 apple-press shadow-xs"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Backup (.json)</span>
@@ -1287,15 +1287,15 @@ export const AdminDashboard: React.FC = () => {
             {/* Floating Sticky Save Button Bar */}
             <div className="sticky bottom-0 bg-white/90 backdrop-blur-md p-4 rounded-[16px] border border-[#E0E0E0] flex items-center justify-between shadow-lg z-30">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#34C759]" />
-                <span className="text-xs font-bold text-black">
+                <ShieldCheck className="w-4 h-4 text-[#0B7A4B]" />
+                <span className="text-[13px] font-bold text-black">
                   All changes sync instantly to Customer, Kitchen, and Driver apps.
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleSaveSettings}
-                className="bg-black text-white px-6 py-2.5 rounded-[10px] text-xs font-black flex items-center gap-2 hover:bg-neutral-800 apple-press shadow-md"
+                className="bg-forest text-white px-6 py-2.5 rounded-[10px] text-[13px] font-semibold flex items-center gap-2 hover:bg-[#0F6047] apple-press shadow-md"
               >
                 <Save className="w-4 h-4" />
                 <span>Save Platform Settings</span>
@@ -1311,14 +1311,16 @@ export const AdminDashboard: React.FC = () => {
           <div className="bg-white rounded-[20px] max-w-lg w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl border border-neutral-200 animate-scaleIn">
             <div className="flex items-center justify-between border-b border-[#F0F0F0] pb-3">
               <div>
-                <h3 className="text-base font-extrabold text-black">
+                <h3 className="text-base font-semibold text-black">
                   {editingProduct ? 'Edit Menu Dish' : 'Add New Ghost Kitchen Dish'}
                 </h3>
-                <p className="text-xs text-[#545454]">
+                <p className="text-[13px] text-[#545454]">
                   Updates will instantly reflect on customer & kitchen display
                 </p>
               </div>
               <button
+                type="button"
+                aria-label="Close"
                 onClick={() => {
                   setIsAddModalOpen(false);
                   setEditingProduct(null);
@@ -1329,45 +1331,45 @@ export const AdminDashboard: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveProduct} className="space-y-3.5 text-xs">
+            <form onSubmit={handleSaveProduct} className="space-y-3.5 text-[13px]">
               <div>
-                <label className="block text-[11px] font-bold text-[#545454] mb-1">
+                <label htmlFor="admind-dish-title-name" className="block text-[13px] font-bold text-[#545454] mb-1">
                   Dish Title / Name *
                 </label>
-                <input
+                <input id="admind-dish-title-name"
                   type="text"
                   required
                   placeholder="e.g. Suya Glazed Smash Burger"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="w-full font-semibold px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                  className="w-full font-semibold px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#545454] mb-1">
+                  <label htmlFor="admind-price-ghs" className="block text-[13px] font-bold text-[#545454] mb-1">
                     Price (GHS) *
                   </label>
-                  <input
+                  <input id="admind-price-ghs"
                     type="number"
                     step="0.5"
                     min="0"
                     required
                     value={formPrice}
                     onChange={(e) => setFormPrice(Number(e.target.value))}
-                    className="w-full font-semibold px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                    className="w-full font-semibold px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-[#545454] mb-1">
+                  <label htmlFor="admind-category" className="block text-[13px] font-bold text-[#545454] mb-1">
                     Category *
                   </label>
-                  <select
+                  <select id="admind-category"
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value as any)}
-                    className="w-full font-semibold px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                    className="w-full font-semibold px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                   >
                     <option value="Burgers">Burgers</option>
                     <option value="Wraps">Wraps</option>
@@ -1379,43 +1381,43 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#545454] mb-1">
+                <label htmlFor="admind-description-ingredients" className="block text-[13px] font-bold text-[#545454] mb-1">
                   Description / Ingredients
                 </label>
-                <textarea
+                <textarea id="admind-description-ingredients"
                   rows={2}
                   placeholder="e.g. Smashed beef patties, Ghanaian spiced pepper sauce, cheddar..."
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
-                  className="w-full font-medium px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                  className="w-full font-medium px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {([['Sizes', formSizes, setFormSizes, 'Regular, 0\nLarge, 12'], ['Add-ons', formAddons, setFormAddons, 'Extra sauce, 4']] as const).map(([label, value, set, hint]) => (
-                  <label key={label} className="block text-[11px] font-bold text-[#545454]">
+                  <label key={label} className="block text-[13px] font-bold text-[#545454]">
                     {label}: name, extra GHS
                     <textarea
                       rows={3}
                       placeholder={hint}
                       value={value}
                       onChange={(e) => set(e.target.value)}
-                      className="mt-1 w-full font-medium px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black"
+                      className="mt-1 w-full font-medium px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest"
                     />
                   </label>
                 ))}
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#545454] mb-1">
+                <label htmlFor="admind-food-photo-url" className="block text-[13px] font-bold text-[#545454] mb-1">
                   Food Photo URL
                 </label>
-                <input
+                <input id="admind-food-photo-url"
                   type="text"
                   placeholder="https://images.unsplash.com/..."
                   value={formImage}
                   onChange={(e) => setFormImage(e.target.value)}
-                  className="w-full font-medium px-3 py-2 rounded-[8px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-black text-[11px]"
+                  className="w-full font-medium px-3 py-2 rounded-[12px] border border-[#F0F0F0] bg-[#F6F6F6] text-black focus:outline-none focus:border-forest text-[13px]"
                 />
                 {/* Photo Presets */}
                 <div className="flex gap-1.5 mt-1.5 overflow-x-auto no-scrollbar">
@@ -1430,7 +1432,7 @@ export const AdminDashboard: React.FC = () => {
                       key={preset.label}
                       type="button"
                       onClick={() => setFormImage(preset.url)}
-                      className="px-2 py-1 bg-[#F6F6F6] hover:bg-[#EAEAEA] rounded-[4px] text-[10px] font-bold text-[#545454] shrink-0"
+                      className="px-2 py-1 bg-[#F6F6F6] hover:bg-[#EAEAEA] rounded-full text-[12px] font-bold text-[#545454] shrink-0"
                     >
                       {preset.label}
                     </button>
@@ -1439,16 +1441,19 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               {/* Stock toggle */}
-              <div className="flex items-center justify-between p-3 rounded-[8px] bg-[#F6F6F6] border border-[#F0F0F0]">
+              <div className="flex items-center justify-between p-3 rounded-[12px] bg-[#F6F6F6] border border-[#F0F0F0]">
                 <div>
                   <p className="font-bold text-black">Available for Online Order</p>
-                  <p className="text-[10px] text-[#545454]">Show dish in customer menu right away</p>
+                  <p className="text-[12px] text-[#545454]">Show dish in customer menu right away</p>
                 </div>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={formAvailable}
+                  aria-label="Available for online order"
                   onClick={() => setFormAvailable(!formAvailable)}
                   className={`w-10 h-6 rounded-full transition-colors flex items-center px-1 ${
-                    formAvailable ? 'bg-black' : 'bg-[#ABABAB]'
+                    formAvailable ? 'bg-forest' : 'bg-[#ABABAB]'
                   }`}
                 >
                   <div
@@ -1466,13 +1471,13 @@ export const AdminDashboard: React.FC = () => {
                     setIsAddModalOpen(false);
                     setEditingProduct(null);
                   }}
-                  className="w-1/2 py-2.5 bg-[#F6F6F6] text-[#545454] rounded-[8px] font-bold hover:bg-[#EAEAEA]"
+                  className="w-1/2 py-2.5 bg-[#F6F6F6] text-[#545454] rounded-[12px] font-bold hover:bg-[#EAEAEA]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="w-1/2 py-2.5 bg-black text-white rounded-[8px] font-bold hover:bg-neutral-800 flex items-center justify-center gap-1"
+                  className="w-1/2 py-2.5 bg-forest text-white rounded-[12px] font-bold hover:bg-[#0F6047] flex items-center justify-center gap-1"
                 >
                   <Check className="w-4 h-4" />
                   <span>{editingProduct ? 'Save Changes' : 'Create Dish'}</span>
@@ -1492,21 +1497,21 @@ export const AdminDashboard: React.FC = () => {
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-extrabold text-black">Delete Dish?</h4>
-                <p className="text-xs text-[#545454]">This item will be removed from the menu.</p>
+                <h4 className="text-sm font-semibold text-black">Delete Dish?</h4>
+                <p className="text-[13px] text-[#545454]">This item will be removed from the menu.</p>
               </div>
             </div>
 
             <div className="flex gap-2 pt-1">
               <button
                 onClick={() => setDeleteConfirmId(null)}
-                className="w-1/2 py-2 bg-[#F6F6F6] text-[#545454] rounded-[8px] text-xs font-bold hover:bg-[#EAEAEA]"
+                className="w-1/2 py-2 bg-[#F6F6F6] text-[#545454] rounded-[12px] text-[13px] font-bold hover:bg-[#EAEAEA]"
               >
                 Cancel
               </button>
               <button
                 onClick={() => handleDeleteProduct(deleteConfirmId)}
-                className="w-1/2 py-2 bg-red-600 text-white rounded-[8px] text-xs font-bold hover:bg-red-700"
+                className="w-1/2 py-2 bg-red-600 text-white rounded-[12px] text-[13px] font-bold hover:bg-red-700"
               >
                 Confirm Delete
               </button>

@@ -9,8 +9,8 @@ interface DeviceFrameProps {
 
 const ROLE_SURFACE: Record<string, string> = {
   customer: 'bg-[#FBFBFC]',
-  driver: 'bg-black',
-  vendor: 'bg-[#F4F4F6]',
+  driver: 'bg-white',
+  vendor: 'bg-[#F7F7F5]',
   admin: 'bg-[#F6F6F6]'
 };
 
@@ -94,7 +94,7 @@ export const DeviceFrame: React.FC<DeviceFrameProps> = ({ children }) => {
       <div className="mb-3.5 flex items-center gap-3 apple-glass-dark px-4 py-1.5 rounded-full text-xs text-[#A1A1A6] shadow-xl">
         <div className="flex items-center gap-1.5 font-semibold text-white">
           <Smartphone className={`w-3.5 h-3.5 ${isDriver ? 'text-[#34C759]' : 'text-white'}`} aria-hidden />
-          <span>{isDriver ? 'iPhone Driver Outdoor Mode' : 'FreshBite iOS App'}</span>
+          <span>{isDriver ? 'FreshBite Rider App' : 'FreshBite iOS App'}</span>
         </div>
         <span className="text-white/20" aria-hidden>|</span>
         {switchToFullScreen}
@@ -107,35 +107,33 @@ export const DeviceFrame: React.FC<DeviceFrameProps> = ({ children }) => {
             : 'bg-[#222224] shadow-[0_30px_90px_rgba(0,0,0,0.7)] border border-white/20'
         }`}
       >
-        <div className={`relative w-full h-full rounded-[44px] overflow-hidden flex flex-col ${isDriver ? 'bg-black' : 'bg-white'}`}>
+        <div className={`relative w-full h-full rounded-[44px] overflow-hidden flex flex-col bg-white`}>
           {/* Mock status bar & Dynamic Island (decorative) */}
           <div
             aria-hidden
-            className={`h-11 w-full px-7 flex items-center justify-between text-[13px] font-semibold tracking-tight z-40 shrink-0 ${
-              isDriver ? 'bg-black/90 text-white' : 'bg-white/80 backdrop-blur-xl text-black border-b border-black/[0.04]'
-            }`}
+            className={`h-11 w-full px-7 flex items-center justify-between text-[13px] font-semibold tracking-tight z-40 shrink-0 bg-white text-black`}
           >
             <span className="w-12 font-medium">{time}</span>
             <div className="w-[105px] h-7 bg-black rounded-full flex items-center justify-end px-2.5">
               <div className="w-2.5 h-2.5 rounded-full bg-[#111111]" />
             </div>
             <div className="flex items-center gap-1.5 w-12 justify-end">
-              <Signal className={`w-3.5 h-3.5 stroke-none ${isDriver ? 'fill-white' : 'fill-black'}`} />
+              <Signal className={`w-3.5 h-3.5 stroke-none fill-black`} />
               <Wifi className="w-3.5 h-3.5 stroke-[2.5]" />
-              <Battery className={`w-4 h-4 stroke-none ${isDriver ? 'fill-white' : 'fill-black'}`} />
+              <Battery className={`w-4 h-4 stroke-none fill-black`} />
             </div>
           </div>
 
-          <div className={`flex-1 overflow-hidden relative flex flex-col ${isDriver ? 'bg-black' : 'bg-[#FBFBFC]'}`}>
+          <div className={`flex-1 overflow-hidden relative flex flex-col bg-white`}>
             {children}
           </div>
 
           {/* Mock home indicator (decorative) */}
           <div
             aria-hidden
-            className={`h-5 w-full flex items-center justify-center shrink-0 z-40 ${isDriver ? 'bg-black' : 'bg-white/80'}`}
+            className={`h-5 w-full flex items-center justify-center shrink-0 z-40 bg-white`}
           >
-            <div className={`w-32 h-1 rounded-full ${isDriver ? 'bg-white/40' : 'bg-black/30'}`} />
+            <div className={`w-32 h-1 rounded-full bg-black/30`} />
           </div>
         </div>
       </div>

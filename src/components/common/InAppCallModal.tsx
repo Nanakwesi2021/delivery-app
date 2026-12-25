@@ -45,16 +45,16 @@ export const InAppCallModal: React.FC<InAppCallModalProps> = ({
   };
 
   return (
-    <div className="absolute inset-0 bg-[#0B0B0C]/95 backdrop-blur-xl z-50 flex flex-col justify-between p-6 select-none animate-fadeIn text-white font-sans">
+    <div className="absolute inset-0 bg-forest z-50 flex flex-col justify-between p-6 select-none animate-fadeIn text-white ">
       {/* Top Header */}
       <div className="text-center pt-8 space-y-1">
-        <div className="flex items-center justify-center gap-1 text-[11px] text-[#34C759] font-bold">
+        <div className="flex items-center justify-center gap-1 text-[13px] text-sun font-bold">
           <ShieldCheck className="w-3.5 h-3.5" />
           <span>Encrypted FreshBite Direct Line</span>
         </div>
-        <h3 className="text-xl font-black tracking-tight">{recipientName}</h3>
-        <p className="text-xs text-white/60 font-mono">{recipientPhone}</p>
-        <p className="text-xs font-semibold text-white/80 pt-1">
+        <h3 className="text-xl font-semibold tracking-tight">{recipientName}</h3>
+        <p className="text-[15px] text-white/80">{recipientPhone}</p>
+        <p className="text-[15px] font-semibold text-white/80 pt-1">
           {status === 'Connected' ? formatSeconds(callSeconds) : `${status}...`}
         </p>
       </div>
@@ -72,12 +72,12 @@ export const InAppCallModal: React.FC<InAppCallModalProps> = ({
               className="w-24 h-24 rounded-full object-cover border-2 border-white/20 shadow-2xl relative z-10"
             />
           ) : (
-            <div className="w-24 h-24 rounded-full bg-white/10 border-2 border-white/20 flex items-center justify-center text-2xl font-black relative z-10">
+            <div className="w-24 h-24 rounded-full bg-white/10 border-2 border-white/20 flex items-center justify-center text-2xl font-semibold relative z-10">
               {recipientName[0]}
             </div>
           )}
         </div>
-        <span className="text-[11px] text-white/50 mt-4 font-medium">
+        <span className="text-[13px] text-white/75 mt-4 font-medium">
           Ghana Delivery Routing Hub • Active
         </span>
       </div>
@@ -87,6 +87,9 @@ export const InAppCallModal: React.FC<InAppCallModalProps> = ({
         <div className="flex items-center justify-center gap-6">
           {/* Mute Button */}
           <button
+            type="button"
+            aria-label="Mute"
+            aria-pressed={isMuted}
             onClick={() => setIsMuted(!isMuted)}
             className={`w-14 h-14 rounded-full flex items-center justify-center transition-colors apple-press ${
               isMuted ? 'bg-white text-black' : 'bg-white/10 text-white'
@@ -97,6 +100,9 @@ export const InAppCallModal: React.FC<InAppCallModalProps> = ({
 
           {/* Speaker Button */}
           <button
+            type="button"
+            aria-label="Speaker"
+            aria-pressed={isSpeaker}
             onClick={() => setIsSpeaker(!isSpeaker)}
             className={`w-14 h-14 rounded-full flex items-center justify-center transition-colors apple-press ${
               isSpeaker ? 'bg-white text-black' : 'bg-white/10 text-white'

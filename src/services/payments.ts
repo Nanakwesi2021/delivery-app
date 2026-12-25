@@ -1,3 +1,4 @@
+import { accountApi } from './account';
 import { api } from './api';
 
 const PENDING_KEY = 'freshbite_pending_payment';
@@ -14,6 +15,20 @@ export async function startOnlinePayment(orderId: string) {
     // ignore
   }
   window.location.assign(authorizationUrl);
+}
+
+/** Pay for a gift card. Marked so the return page can talk about a gift card, not an order. */
+export const PENDING_GIFT = 'gift-card';
+export async function startGiftCardPayment(g: { amount: number; recipientName: string; message: string; design: string; method: 'momo' | 'card' }): Promise<'paid' | 'redirecting'> {
+  const { authorizationUrl } = await accountApi.buyGiftCard({ ...g, callbackUrl: `${window.location.origin}${PAYMENT_CALLBACK_PATH}` });
+  if (!authorizationUrl) return 'paid'; // demo
+  try {
+    sessionStorage.setItem(PENDING_KEY, PENDING_GIFT);
+  } catch {
+    // ignore
+  }
+  window.location.assign(authorizationUrl);
+  return 'redirecting';
 }
 
 export function takePendingPaymentOrderId(): string | null {

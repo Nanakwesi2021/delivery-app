@@ -1,3 +1,4 @@
+import type { GiftCard } from './account';
 import type { DriverJobOffer, Order, OrderStatus, Product, Role } from '../types';
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE || 'http://localhost:5185/api';
@@ -356,6 +357,7 @@ export const api = {
     billToBusiness?: boolean;
     recipient?: { name: string; phone: string };
     clientRequestId?: string;
+    groupCartId?: string;
   }) => mapOrder(await request<any>('/orders', { method: 'POST', body: data })),
   cancelOrder: async (id: string) => mapOrder(await request<any>(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' })),
   updateOrderStatus: async (orderId: string, status: OrderStatus) =>
@@ -372,12 +374,15 @@ export const api = {
   declineOffer: (offerId: string) => request<{ success: boolean }>('/drivers/offers/decline', { method: 'POST', body: { offerId } }),
   sendLocation: (lat: number, lng: number) => request<{ success: boolean }>('/drivers/location', { method: 'POST', body: { lat, lng } }),
 
+  rateCustomer: (orderId: string, stars: number) =>
+    request<{ success: boolean }>(`/orders/${encodeURIComponent(orderId)}/rate-customer`, { method: 'POST', body: { stars } }),
+
   // --- Payments ---
   initializePayment: (orderId: string, callbackUrl: string) =>
     request<{ authorizationUrl: string; reference: string }>('/payments/initialize', { method: 'POST', body: { orderId, callbackUrl } }),
   verifyPayment: async (reference: string) => {
     const r = await request<any>(`/payments/verify/${encodeURIComponent(reference)}`);
-    return { verified: Boolean(r.verified), status: String(r.status), order: r.order ? mapOrder(r.order) : null };
+    return { verified: Boolean(r.verified), status: String(r.status), order: r.order ? mapOrder(r.order) : null, giftCard: (r.giftCard || null) as GiftCard | null };
   },
 
   // --- Privacy (Ghana Data Protection Act 843) ---

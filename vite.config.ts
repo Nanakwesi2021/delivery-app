@@ -22,7 +22,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 export default defineConfig({
   plugins: [react()],
   define: {
-    // Shown at the bottom of the Account tab.
+    // Shown at the bottom of the Profile tab.
     __APP_VERSION__: JSON.stringify(pkg.version)
   },
   preview: { headers: previewHeaders },

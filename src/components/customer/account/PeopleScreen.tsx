@@ -118,7 +118,7 @@ export const PeopleScreen: React.FC<ScreenProps & { onBrowseMenu: () => void }> 
                 type="button"
                 onClick={() => sendFood(p)}
                 aria-label={`Send food to ${p.name}`}
-                className="h-10 px-3 rounded-full bg-black text-white text-[13px] font-bold flex items-center gap-1.5 shrink-0"
+                className="h-10 px-3 rounded-full bg-forest text-white text-[13px] font-bold flex items-center gap-1.5 shrink-0"
               >
                 <UtensilsCrossed className="w-4 h-4" aria-hidden />
                 <span className="hidden min-[400px]:inline">Send food</span>
@@ -234,7 +234,7 @@ const PersonSheet: React.FC<{ person: Partial<Person>; onClose: () => void; onSa
               aria-pressed={relationship === r}
               onClick={() => setRelationship(relationship === r ? '' : r)}
               className={`px-3.5 min-h-[40px] rounded-full text-[14px] font-semibold border ${
-                relationship === r ? 'bg-black text-white border-black' : 'bg-white text-black border-black/15'
+                relationship === r ? 'bg-forest text-white border-forest' : 'bg-white text-black border-black/15'
               }`}
             >
               {r}

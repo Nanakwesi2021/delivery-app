@@ -51,7 +51,7 @@ export const ReferScreen: React.FC<ScreenProps> = ({ onBack }) => {
       ) : (
         <>
           <div className="text-center space-y-3 pt-2">
-            <div className="w-16 h-16 rounded-full bg-[#34C759]/15 text-[#1E8E3E] mx-auto flex items-center justify-center">
+            <div className="w-16 h-16 rounded-full bg-[#34C759]/15 text-[#0B7A4B] mx-auto flex items-center justify-center">
               <Gift className="w-8 h-8" aria-hidden />
             </div>
             <h3 className="text-[24px] font-black text-black leading-tight">Give GHS {r.friendGhs}, get GHS {r.referrerGhs}</h3>
@@ -62,13 +62,13 @@ export const ReferScreen: React.FC<ScreenProps> = ({ onBack }) => {
 
           <Card className="p-4 flex items-center justify-between gap-3">
             <span>
-              <span className="block text-[12px] font-bold text-[#8E8E93] uppercase tracking-wide">Your code</span>
+              <span className="block text-[12px] font-bold text-[#6E6E73] uppercase tracking-wide">Your code</span>
               <span className="block font-mono text-[22px] font-black text-black tracking-wider">{r.code}</span>
             </span>
             <button
               type="button"
               onClick={copy}
-              className="px-4 min-h-[44px] rounded-[12px] bg-black text-white text-[14px] font-bold flex items-center gap-1.5 apple-press shrink-0"
+              className="px-4 min-h-[44px] rounded-[12px] bg-forest text-white text-[14px] font-bold flex items-center gap-1.5 apple-press shrink-0"
             >
               {copied ? <CheckCircle2 className="w-4 h-4" aria-hidden /> : <Copy className="w-4 h-4" aria-hidden />}
               {copied ? 'Copied' : 'Copy link'}
@@ -80,7 +80,7 @@ export const ReferScreen: React.FC<ScreenProps> = ({ onBack }) => {
               href={`https://wa.me/?text=${encodeURIComponent(`${message} ${r.link}`)}`}
               target="_blank"
               rel="noreferrer"
-              className="min-h-[50px] rounded-[14px] bg-[#25D366] text-white text-[15px] font-bold flex items-center justify-center gap-2 apple-press"
+              className="min-h-[50px] rounded-[14px] bg-[#25D366] text-black text-[15px] font-bold flex items-center justify-center gap-2 apple-press"
             >
               <MessageCircle className="w-4 h-4" aria-hidden /> WhatsApp
             </a>

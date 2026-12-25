@@ -244,6 +244,65 @@ CREATE TABLE settings (
   value jsonb NOT NULL
 );
 `
+  },
+  {
+    id: 2,
+    name: 'gift cards, group checkout, shopping lists, customer ratings',
+    sql: `
+-- How the rider rated the customer after the delivery.
+ALTER TABLE orders ADD COLUMN customer_rating integer CHECK (customer_rating BETWEEN 1 AND 5);
+
+CREATE TABLE gift_cards (
+  id text PRIMARY KEY,
+  code text NOT NULL UNIQUE,
+  amount numeric(12,2) NOT NULL CHECK (amount > 0),
+  -- 'pending' until Paystack confirms the money.
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'redeemed')),
+  -- Becomes 'deleted' when the buyer closes their account: the card still works.
+  buyer_id text NOT NULL,
+  buyer_name text,
+  recipient_name text,
+  message text,
+  design text,
+  payment_reference text NOT NULL UNIQUE,
+  redeemed_by text,
+  redeemed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX gift_cards_buyer ON gift_cards (buyer_id, created_at DESC);
+
+CREATE TABLE group_carts (
+  id text PRIMARY KEY,
+  code text NOT NULL UNIQUE,
+  host_id text NOT NULL,
+  name text NOT NULL,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'locked', 'ordered', 'cancelled')),
+  order_number text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX group_carts_host ON group_carts (host_id);
+
+CREATE TABLE group_cart_members (
+  id text PRIMARY KEY,
+  cart_id text NOT NULL REFERENCES group_carts (id) ON DELETE CASCADE,
+  user_id text NOT NULL,
+  user_name text NOT NULL,
+  items_json jsonb NOT NULL DEFAULT '[]',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (cart_id, user_id)
+);
+CREATE INDEX group_cart_members_user ON group_cart_members (user_id);
+
+CREATE TABLE shopping_lists (
+  id text PRIMARY KEY,
+  user_id text NOT NULL,
+  name text NOT NULL,
+  items_json jsonb NOT NULL DEFAULT '[]',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX shopping_lists_user ON shopping_lists (user_id);
+`
   }
 ];
 
@@ -263,6 +322,10 @@ export const TABLES = [
   'contacts',
   'saved_groups',
   'support_tickets',
-  'redemptions'
+  'redemptions',
+  'gift_cards',
+  'group_carts',
+  'group_cart_members',
+  'shopping_lists'
 ] as const;
 export type TableName = (typeof TABLES)[number];

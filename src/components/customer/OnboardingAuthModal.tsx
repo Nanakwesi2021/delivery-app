@@ -37,7 +37,7 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
       {step === 'splash' && (
         <div className="flex-1 flex flex-col justify-between py-6">
           <div className="text-center space-y-4 pt-8">
-            <div className="w-16 h-16 bg-black text-white rounded-2xl mx-auto flex items-center justify-center font-black text-2xl tracking-tighter shadow-lg">
+            <div className="w-16 h-16 bg-forest text-white rounded-2xl mx-auto flex items-center justify-center font-black text-2xl tracking-tighter shadow-lg">
               FB
             </div>
             <div>
@@ -68,7 +68,7 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
           <div className="space-y-3">
             <button
               onClick={() => setStep('phone')}
-              className="w-full bg-[#000000] text-white font-bold py-4 rounded-[8px] flex items-center justify-center gap-2 active:scale-98 transition-transform text-sm"
+              className="w-full bg-forest text-white font-bold py-4 rounded-[8px] flex items-center justify-center gap-2 active:scale-98 transition-transform text-sm"
             >
               <span>Get started</span>
               <ArrowRight className="w-4 h-4" />
@@ -113,7 +113,7 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
             type="button"
             onClick={() => setStep('otp')}
             disabled={!phoneValid}
-            className="w-full bg-[#000000] text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98 disabled:opacity-40"
+            className="w-full bg-forest text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98 disabled:opacity-40"
           >
             Send OTP Code
           </button>
@@ -147,7 +147,7 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
 
           <button
             onClick={handleVerifyOtp}
-            className="w-full bg-[#000000] text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98"
+            className="w-full bg-forest text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98"
           >
             Confirm & Continue
           </button>
@@ -185,7 +185,7 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
             type="button"
             onClick={handleSaveAddressAndFinish}
             disabled={address.trim().length < 5}
-            className="w-full disabled:opacity-40 bg-[#000000] text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98 flex items-center justify-center gap-2"
+            className="w-full disabled:opacity-40 bg-forest text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98 flex items-center justify-center gap-2"
           >
             <span>Start Ordering</span>
             <CheckCircle2 className="w-4 h-4" />

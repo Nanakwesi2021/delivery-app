@@ -7,6 +7,13 @@ export const PROMO_CODES: Record<string, { type: 'amount' | 'free_delivery'; val
   FREEDELIVERY: { type: 'free_delivery', value: 0 }
 };
 
+/** What customers read on a voucher. */
+export const VOUCHER_TEXT: Record<string, { title: string; body: string }> = {
+  FRESHBITE10: { title: 'GHS 10 off your order', body: 'Taken off the price of your food.' },
+  OSUFIRST: { title: 'GHS 15 off your order', body: 'A welcome from our Osu kitchen.' },
+  FREEDELIVERY: { title: 'Free delivery', body: 'We cover the delivery fee on one order.' }
+};
+
 export async function getDeliveryFee(): Promise<number> {
   // Set in the admin app; the environment variable is the starting value.
   const saved = await getSetting<number | undefined>('delivery_fee_ghs', undefined);

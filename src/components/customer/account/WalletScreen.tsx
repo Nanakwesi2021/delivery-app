@@ -10,6 +10,7 @@ const TX_ICON: Record<WalletTx['type'], React.ReactNode> = {
   referral_reward: <Gift className="w-5 h-5" />,
   order_payment: <ArrowUpRight className="w-5 h-5" />,
   order_refund: <RotateCcw className="w-5 h-5" />,
+  gift_card: <Gift className="w-5 h-5" />,
   adjustment: <ArrowDownLeft className="w-5 h-5" />
 };
 
@@ -29,10 +30,10 @@ export const WalletScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
 
   return (
     <SubScreen title="Wallet" onBack={onBack}>
-      <div className="rounded-[22px] bg-black text-white p-5 space-y-1">
+      <div className="rounded-[22px] bg-forest text-white p-5 space-y-1">
         <p className="text-[12px] font-bold uppercase tracking-wide text-white/60">FreshBite Cash</p>
         <p className="text-[34px] font-black leading-tight">{wallet.data ? ghs(wallet.data.balance) : '—'}</p>
-        <p className="text-[13px] text-[#34C759] font-semibold">Switch on “Use FreshBite Cash” at checkout to spend it</p>
+        <p className="text-[13px] text-sun font-semibold">Switch on “Use FreshBite Cash” at checkout to spend it</p>
       </div>
 
       <button
@@ -40,8 +41,17 @@ export const WalletScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
         onClick={() => go('refer')}
         className="w-full p-4 rounded-[18px] bg-[#34C759]/10 border border-[#34C759]/20 flex items-center gap-3 text-left apple-press"
       >
-        <Gift className="w-6 h-6 text-[#1E8E3E] shrink-0" aria-hidden />
+        <Gift className="w-6 h-6 text-[#0B7A4B] shrink-0" aria-hidden />
         <span className="flex-1 text-[14px] font-semibold text-black">Earn FreshBite Cash by inviting friends</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => go('gift_cards')}
+        className="w-full p-4 rounded-[18px] bg-[#F6F6F8] border border-black/[0.03] flex items-center gap-3 text-left apple-press"
+      >
+        <CreditCard className="w-6 h-6 text-black shrink-0" aria-hidden />
+        <span className="flex-1 text-[14px] font-semibold text-black">Got a gift card? Add it to your wallet</span>
       </button>
 
       <section>
@@ -60,7 +70,7 @@ export const WalletScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
             ))}
           </RowList>
         </Card>
-        <p className="text-[12px] text-[#8E8E93] mt-2">Checkout starts with this method. We never store card or MoMo PINs — payments go through Paystack.</p>
+        <p className="text-[12px] text-[#6E6E73] mt-2">Checkout starts with this method. We never store card or MoMo PINs — payments go through Paystack.</p>
       </section>
 
       <section>
@@ -81,7 +91,7 @@ export const WalletScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
                   title={t.description}
                   subtitle={timeAgo(t.createdAt)}
                   trailing={
-                    <span className={`text-[15px] font-bold shrink-0 ${t.amount >= 0 ? 'text-[#1E8E3E]' : 'text-black'}`}>
+                    <span className={`text-[15px] font-bold shrink-0 ${t.amount >= 0 ? 'text-[#0B7A4B]' : 'text-black'}`}>
                       {t.amount >= 0 ? '+' : '−'}
                       {ghs(Math.abs(t.amount))}
                     </span>

@@ -2,7 +2,10 @@ import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { anonymiseOrders, driverEarnings, many, one, run, tx } from '../database/db';
 import { disconnectUser } from '../realtime';
-import { deleteAccountData, listContacts, listGroups, listNotifications, walletTransactions, getBusiness } from '../services/AccountService';
+import { deleteAccountData, listContacts, listGroups, listNotifications, walletTransactions, getBusiness, customerRating } from '../services/AccountService';
+import { listGiftCards } from '../services/GiftCardService';
+import { myGroupCarts } from '../services/GroupCartService';
+import { listShoppingLists } from '../services/ShoppingListService';
 import { SupportService } from '../services/SupportService';
 
 export class PrivacyController {
@@ -19,7 +22,10 @@ export class PrivacyController {
         return;
       }
 
-      const orders = await many('SELECT * FROM orders WHERE customer_id = $1 ORDER BY created_at DESC', [req.user.id]);
+      // The rider's score for one delivery is left out: next to the rider's id it would say who gave it.
+      const orders = (await many('SELECT * FROM orders WHERE customer_id = $1 ORDER BY created_at DESC', [req.user.id])).map(
+        ({ customer_rating: _omit, ...o }) => o
+      );
 
       const isCustomer = req.user.role === 'customer';
       res.json({
@@ -32,6 +38,10 @@ export class PrivacyController {
               business: await getBusiness(req.user.id),
               wallet: await walletTransactions(req.user.id),
               inbox: await listNotifications(req.user.id),
+              giftCards: await listGiftCards(req.user.id),
+              groupCheckouts: await myGroupCarts(req.user.id),
+              shoppingLists: await listShoppingLists(req.user.id),
+              ratingFromRiders: await customerRating(req.user.id),
               supportRequests: await SupportService.listForUser(req.user.id)
             }
           : {}),

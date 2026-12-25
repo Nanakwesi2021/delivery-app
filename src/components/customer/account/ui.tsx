@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, Loader2, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, Loader2, X } from 'lucide-react';
+import { useT } from '../../../i18n';
 
 /** Same width and side padding on every Account screen so everything lines up. */
 // Layout follows the app column's own width (it stays phone-sized inside a wide window).
@@ -20,14 +21,16 @@ export function timeAgo(isoOrMs: string | number): string {
   return new Date(t).toLocaleDateString('en-GH', { day: 'numeric', month: 'short', year: d > 300 ? 'numeric' : undefined });
 }
 
-/** Full-screen page inside the Account tab, with a back button. */
+/** Full-screen page inside the Profile tab, with a back button. */
 export const SubScreen: React.FC<{
   title: string;
-  onBack: () => void;
+  /** Left out when the page is a tab of its own. */
+  onBack?: () => void;
   action?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ title, onBack, action, footer, children }) => {
+  const t = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -36,15 +39,17 @@ export const SubScreen: React.FC<{
     <div className="flex-1 flex flex-col bg-white overflow-hidden animate-fadeIn min-h-0">
       <header className="shrink-0 border-b border-black/[0.06] bg-white">
         <div className={`${PAGE} h-14 flex items-center gap-2`}>
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Back"
-            className="-ml-2 w-10 h-10 rounded-full flex items-center justify-center text-black hover:bg-black/[0.05] apple-press"
-          >
-            <ArrowLeft className="w-5 h-5 stroke-[2.5]" aria-hidden />
-          </button>
-          <h2 className="flex-1 min-w-0 truncate text-[17px] font-extrabold text-black">{title}</h2>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back"
+              className="-ml-2 w-10 h-10 rounded-full flex items-center justify-center text-black hover:bg-black/[0.05] apple-press"
+            >
+              <ArrowLeft className="w-5 h-5 stroke-[2.5]" aria-hidden />
+            </button>
+          )}
+          <h2 className="flex-1 min-w-0 truncate text-[17px] font-extrabold text-black">{t(title)}</h2>
           {action}
         </div>
       </header>
@@ -60,7 +65,7 @@ export const SubScreen: React.FC<{
   );
 };
 
-/** Bottom sheet over the Account tab for short forms and confirmations. */
+/** Bottom sheet over the Profile tab for short forms and confirmations. */
 export const Sheet: React.FC<{
   title: string;
   onClose: () => void;
@@ -74,7 +79,7 @@ export const Sheet: React.FC<{
   }, [onClose]);
   return (
     <div
-      className="absolute inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center animate-fadeIn"
+      className="absolute inset-0 !m-0 z-50 bg-black/50 flex items-end sm:items-center justify-center animate-fadeIn"
       onClick={(e) => e.target === e.currentTarget && onClose()}
       role="presentation"
     >
@@ -102,12 +107,40 @@ export const Sheet: React.FC<{
   );
 };
 
-export const SectionTitle: React.FC<{ children: React.ReactNode; action?: React.ReactNode }> = ({ children, action }) => (
-  <div className="flex items-center justify-between gap-3 mb-2">
-    <h3 className="text-[13px] font-extrabold uppercase tracking-wide text-[#6E6E73]">{children}</h3>
-    {action}
-  </div>
-);
+export const SectionTitle: React.FC<{ children: React.ReactNode; action?: React.ReactNode }> = ({ children, action }) => {
+  const t = useT();
+  return (
+    <div className="flex items-center justify-between gap-3 mb-2">
+      <h3 className="text-[16px] font-semibold text-black">{t(children)}</h3>
+      {action}
+    </div>
+  );
+};
+
+/** Questions that open to show their answer. */
+export const FaqList: React.FC<{ items: { q: string; a: string }[] }> = ({ items }) => {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <Card className="px-4">
+      <RowList>
+        {items.map((f) => (
+          <div key={f.q}>
+            <button
+              type="button"
+              onClick={() => setOpen(open === f.q ? null : f.q)}
+              aria-expanded={open === f.q}
+              className="w-full min-h-[56px] py-3 flex items-center justify-between gap-3 text-left"
+            >
+              <span className="text-[15px] font-semibold text-black">{f.q}</span>
+              <ChevronDown className={`w-4 h-4 shrink-0 text-[#6E6E73] transition-transform ${open === f.q ? 'rotate-180' : ''}`} aria-hidden />
+            </button>
+            {open === f.q && <p className="pb-4 -mt-1 text-[14px] text-[#3A3A3C] leading-relaxed">{f.a}</p>}
+          </div>
+        ))}
+      </RowList>
+    </Card>
+  );
+};
 
 export const Card: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = '' }) => (
   <div className={`rounded-[18px] bg-[#F6F6F8] border border-black/[0.03] ${className}`}>{children}</div>
@@ -124,11 +157,12 @@ export const Row: React.FC<{
   danger?: boolean;
   chevron?: boolean;
 }> = ({ icon, title, subtitle, trailing, onClick, href, danger, chevron = !!(onClick || href) }) => {
+  const t = useT();
   const inner = (
     <>
       {icon && <span className={`w-6 shrink-0 flex justify-center ${danger ? 'text-red-600' : 'text-black'}`}>{icon}</span>}
       <span className="flex-1 min-w-0">
-        <span className={`block text-[15px] font-semibold leading-snug ${danger ? 'text-red-600' : 'text-black'}`}>{title}</span>
+        <span className={`block text-[15px] font-semibold leading-snug ${danger ? 'text-red-600' : 'text-black'}`}>{t(title)}</span>
         {subtitle && <span className="block text-[13px] text-[#6E6E73] leading-snug mt-0.5">{subtitle}</span>}
       </span>
       {trailing}
@@ -189,17 +223,17 @@ export const Field: React.FC<
   React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string | null; textarea?: boolean; rows?: number }
 > = ({ label, hint, error, textarea, rows = 3, className = '', ...rest }) => (
   <label className="block space-y-1.5">
-    <span className="block text-[13px] font-bold text-[#3A3A3C]">{label}</span>
+    <span className="block text-[13px] font-bold text-[#3A3A3C]">{useT()(label)}</span>
     {textarea ? (
       <textarea
         rows={rows}
         {...(rest as unknown as React.TextareaHTMLAttributes<HTMLTextAreaElement>)}
-        className={`w-full text-base px-3.5 py-3 rounded-[12px] bg-[#F6F6F8] border border-black/[0.06] text-black focus:outline-none focus:border-black resize-none ${className}`}
+        className={`w-full text-base px-3.5 py-3 rounded-[12px] bg-[#F6F6F8] border border-black/[0.06] text-black focus:outline-none focus:border-forest resize-none ${className}`}
       />
     ) : (
       <input
         {...rest}
-        className={`w-full text-base px-3.5 py-3 rounded-[12px] bg-[#F6F6F8] border border-black/[0.06] text-black focus:outline-none focus:border-black ${className}`}
+        className={`w-full text-base px-3.5 py-3 rounded-[12px] bg-[#F6F6F8] border border-black/[0.06] text-black focus:outline-none focus:border-forest ${className}`}
       />
     )}
     {error ? (
@@ -207,7 +241,7 @@ export const Field: React.FC<
         {error}
       </span>
     ) : hint ? (
-      <span className="block text-[12px] text-[#8E8E93]">{hint}</span>
+      <span className="block text-[12px] text-[#6E6E73]">{hint}</span>
     ) : null}
   </label>
 );
@@ -215,10 +249,11 @@ export const Field: React.FC<
 export const Button: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'green'; busy?: boolean }
 > = ({ variant = 'primary', busy, children, className = '', disabled, ...rest }) => {
+  const t = useT();
   const styles = {
-    primary: 'bg-black text-white',
+    primary: 'bg-forest text-white',
     secondary: 'bg-[#F3F3F5] text-black',
-    danger: 'bg-red-50 text-red-600 border border-red-100',
+    danger: 'bg-red-50 text-red-700 border border-red-100',
     green: 'bg-[#34C759] text-black'
   }[variant];
   return (
@@ -229,7 +264,7 @@ export const Button: React.FC<
       className={`w-full min-h-[50px] px-4 rounded-[14px] text-[15px] font-bold flex items-center justify-center gap-2 apple-press disabled:opacity-40 ${styles} ${className}`}
     >
       {busy && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}
-      {children}
+      {t(children)}
     </button>
   );
 };
@@ -237,10 +272,10 @@ export const Button: React.FC<
 export const Badge: React.FC<{ children: React.ReactNode; tone?: 'blue' | 'green' | 'gray' | 'amber' | 'black' }> = ({ children, tone = 'blue' }) => {
   const styles = {
     blue: 'bg-[#007AFF] text-white',
-    green: 'bg-[#34C759]/15 text-[#1E8E3E]',
+    green: 'bg-[#34C759]/15 text-[#0B7A4B]',
     gray: 'bg-black/[0.06] text-[#3A3A3C]',
     amber: 'bg-amber-100 text-amber-800',
-    black: 'bg-black text-white'
+    black: 'bg-forest text-white'
   }[tone];
   return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${styles}`}>{children}</span>;
 };

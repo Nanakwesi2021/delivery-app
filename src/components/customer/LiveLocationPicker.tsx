@@ -179,7 +179,7 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose, onPicked, initial
           {/* Search */}
           <form onSubmit={runSearch} className="px-4 pt-3 pb-2 flex gap-2" role="search">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#8E8E93] pointer-events-none" aria-hidden />
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#6E6E73] pointer-events-none" aria-hidden />
               <input
                 type="search"
                 enterKeyHint="search"
@@ -191,13 +191,13 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose, onPicked, initial
                   setQuery(e.target.value);
                   if (!e.target.value) setResults(null);
                 }}
-                className="w-full pl-9 pr-3 py-2.5 bg-[#F6F6F6] border border-[#F0F0F0] rounded-[8px] text-sm font-semibold text-black placeholder:text-[#ABABAB] focus:outline-none focus:border-black [&::-webkit-search-cancel-button]:hidden"
+                className="w-full pl-9 pr-3 py-2.5 bg-[#F6F6F6] border border-[#F0F0F0] rounded-[8px] text-sm font-semibold text-black placeholder:text-[#6E6E73] focus:outline-none focus:border-forest [&::-webkit-search-cancel-button]:hidden"
               />
             </div>
             <button
               type="submit"
               disabled={query.trim().length < 3 || searching}
-              className="px-4 rounded-[8px] bg-black text-white text-xs font-bold disabled:opacity-40 min-w-[72px] flex items-center justify-center"
+              className="px-4 rounded-[8px] bg-forest text-white text-xs font-bold disabled:opacity-40 min-w-[72px] flex items-center justify-center"
             >
               {searching ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Searching" /> : 'Search'}
             </button>
@@ -238,10 +238,10 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose, onPicked, initial
           >
             <div className="pointer-events-none absolute inset-0 z-[500] flex items-center justify-center" aria-hidden>
               <div className="-translate-y-[18px] flex flex-col items-center">
-                <div className="w-9 h-9 rounded-full bg-black border-[3px] border-white shadow-lg flex items-center justify-center">
+                <div className="w-9 h-9 rounded-full bg-forest border-[3px] border-white shadow-lg flex items-center justify-center">
                   <MapPin className="w-4 h-4 text-[#06C167]" />
                 </div>
-                <div className="w-0.5 h-3 bg-black" />
+                <div className="w-0.5 h-3 bg-forest" />
                 <div className="w-2 h-1 rounded-full bg-black/40" />
               </div>
             </div>
@@ -258,7 +258,7 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose, onPicked, initial
 
           <div className="p-4 space-y-3">
             <div className="flex items-start gap-2.5" aria-live="polite">
-              <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-forest text-white flex items-center justify-center shrink-0">
                 <MapPin className="w-4 h-4 text-[#06C167]" aria-hidden />
               </div>
               <div className="min-w-0">
@@ -294,7 +294,7 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose, onPicked, initial
                   setDetails(e.target.value);
                 }}
                 placeholder="e.g. House 7, blue gate, 2nd floor"
-                className="w-full text-sm bg-[#F6F6F6] px-3 py-2.5 rounded-[8px] border border-[#F0F0F0] focus:outline-none focus:border-black"
+                className="w-full text-sm bg-[#F6F6F6] px-3 py-2.5 rounded-[8px] border border-[#F0F0F0] focus:outline-none focus:border-forest"
               />
             </label>
 
@@ -308,7 +308,7 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose, onPicked, initial
                   aria-pressed={saveAs === lbl}
                   onClick={() => setSaveAs(saveAs === lbl ? null : lbl)}
                   className={`text-xs font-bold px-3 min-h-[34px] rounded-full border ${
-                    saveAs === lbl ? 'bg-black text-white border-black' : 'bg-white text-[#545454] border-[#E0E0E0]'
+                    saveAs === lbl ? 'bg-forest text-white border-forest' : 'bg-white text-[#545454] border-[#E0E0E0]'
                   }`}
                 >
                   {lbl}
@@ -349,7 +349,7 @@ export const LiveLocationPicker: React.FC<Props> = ({ onClose, onPicked, initial
             type="button"
             onClick={confirm}
             disabled={outOfRange}
-            className="w-full bg-black text-white text-sm font-bold py-3.5 rounded-[10px] hover:bg-neutral-800 disabled:opacity-40"
+            className="w-full bg-forest text-white text-sm font-bold py-3.5 rounded-[10px] hover:bg-neutral-800 disabled:opacity-40"
           >
             Deliver here
           </button>

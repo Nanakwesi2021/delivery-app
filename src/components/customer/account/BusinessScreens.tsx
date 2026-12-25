@@ -91,7 +91,7 @@ export const BusinessProfileScreen: React.FC<ScreenProps> = ({ onBack }) => {
               {biz.data.workEmail && <p className="text-[13px] text-[#6E6E73]">{biz.data.workEmail}</p>}
               {biz.data.billingAddress && <p className="text-[13px] text-[#6E6E73]">{biz.data.billingAddress}</p>}
             </div>
-            <button type="button" onClick={() => setEditing(true)} className="text-[14px] font-bold text-[#007AFF] shrink-0">
+            <button type="button" onClick={() => setEditing(true)} className="text-[14px] font-bold text-[#0062CC] shrink-0">
               Edit
             </button>
           </Card>
@@ -111,14 +111,14 @@ export const BusinessProfileScreen: React.FC<ScreenProps> = ({ onBack }) => {
                       icon={<FileSpreadsheet className="w-6 h-6" />}
                       title={monthName(key)}
                       subtitle={`${list.length} order${list.length === 1 ? '' : 's'} • ${ghs(list.reduce((s, o) => s + o.total, 0))}`}
-                      trailing={<span className="text-[14px] font-bold text-[#007AFF] shrink-0">Download</span>}
+                      trailing={<span className="text-[14px] font-bold text-[#0062CC] shrink-0">Download</span>}
                       onClick={() => downloadStatement(key, list)}
                     />
                   ))}
                 </RowList>
               </Card>
             )}
-            <p className="text-[12px] text-[#8E8E93] mt-2">Statements are CSV files that open in Excel or Google Sheets.</p>
+            <p className="text-[12px] text-[#6E6E73] mt-2">Statements are CSV files that open in Excel or Google Sheets.</p>
           </section>
         </>
       )}
@@ -225,8 +225,8 @@ export const ForBusinessScreen: React.FC<ScreenProps> = ({ onBack, go }) => {
   const [form, setForm] = useState(false);
   return (
     <SubScreen title="FreshBite for Business" onBack={onBack}>
-      <div className="rounded-[22px] bg-black text-white p-5 space-y-2">
-        <Building2 className="w-8 h-8 text-[#34C759]" aria-hidden />
+      <div className="rounded-[22px] bg-forest text-white p-5 space-y-2">
+        <Building2 className="w-8 h-8 text-sun" aria-hidden />
         <h3 className="text-[22px] font-black leading-tight">Lunch for your team, sorted</h3>
         <p className="text-[14px] text-white/70 leading-relaxed">Office lunches, meetings and events from our Osu kitchen, delivered across Accra.</p>
       </div>
@@ -308,7 +308,7 @@ const SalesSheet: React.FC<{ onClose: () => void; onSent: () => void }> = ({ onC
               type="button"
               aria-pressed={size === s}
               onClick={() => setSize(s)}
-              className={`px-3.5 min-h-[40px] rounded-full text-[14px] font-semibold border ${size === s ? 'bg-black text-white border-black' : 'bg-white text-black border-black/15'}`}
+              className={`px-3.5 min-h-[40px] rounded-full text-[14px] font-semibold border ${size === s ? 'bg-forest text-white border-forest' : 'bg-white text-black border-black/15'}`}
             >
               {s}
             </button>

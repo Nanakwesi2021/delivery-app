@@ -7,7 +7,7 @@ import type { Order } from '../../types';
 /** Real-data versions of the admin tabs. The demo keeps its illustrated ones. */
 
 const page = 'flex-1 scroll-area p-4 md:p-6 space-y-4 no-scrollbar';
-const cardCls = 'bg-white p-4 rounded-[12px] border border-[#F0F0F0]';
+const cardCls = 'bg-white p-4 rounded-[16px] border border-[#ECECEE]';
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 const Loading = () => (
@@ -15,13 +15,13 @@ const Loading = () => (
     <Loader2 className="w-5 h-5 animate-spin" aria-label="Loading" />
   </div>
 );
-const Problem: React.FC<{ text: string }> = ({ text }) => <p role="alert" className="text-xs text-red-600">{text}</p>;
+const Problem: React.FC<{ text: string }> = ({ text }) => <p role="alert" className="text-[13px] text-red-600">{text}</p>;
 
-const Stat: React.FC<{ label: string; value: string; note?: string }> = ({ label, value, note }) => (
-  <div className={cardCls}>
-    <span className="text-xs text-[#6E6E73] font-bold">{label}</span>
-    <p className="text-lg font-extrabold text-black mt-1">{value}</p>
-    {note && <p className="text-[11px] text-[#545454] mt-0.5">{note}</p>}
+const Stat: React.FC<{ label: string; value: string; note?: string; colour: string }> = ({ label, value, note, colour }) => (
+  <div className={`p-4 rounded-[16px] ${colour}`}>
+    <span className="text-[14px] text-[#3A3A3C] font-medium">{label}</span>
+    <p className="text-[24px] leading-tight font-semibold text-black mt-1">{value}</p>
+    {note && <p className="text-[13px] text-[#3A3A3C] mt-0.5">{note}</p>}
   </div>
 );
 
@@ -33,22 +33,22 @@ export const LiveAnalytics: React.FC = () => {
   }, []);
   return (
     <div className={page}>
-      <h3 className="text-base font-extrabold text-black">Last 30 days</h3>
+      <h3 className="text-base font-semibold text-black">Last 30 days</h3>
       {error && <Problem text={error} />}
       {!data && !error && <Loading />}
       {data && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Stat label="Delivered" value={String(data.delivered)} note={`${data.cancelled} cancelled`} />
-            <Stat label="Sales" value={`GHS ${data.revenue.toFixed(2)}`} note="Delivered orders" />
-            <Stat label="Average order" value={data.delivered ? `GHS ${data.averageOrder.toFixed(2)}` : '—'} />
-            <Stat label="Order to door" value={data.averageMinutes === null ? '—' : `${data.averageMinutes} min`} note="Average" />
+            <Stat colour="bg-[#FFF3E0]" label="Delivered" value={String(data.delivered)} note={`${data.cancelled} cancelled`} />
+            <Stat colour="bg-[#E3F4EB]" label="Sales" value={`GHS ${data.revenue.toFixed(2)}`} note="Delivered orders" />
+            <Stat colour="bg-[#EFEFFF]" label="Average order" value={data.delivered ? `GHS ${data.averageOrder.toFixed(2)}` : '—'} />
+            <Stat colour="bg-[#EAF5FF]" label="Order to door" value={data.averageMinutes === null ? '—' : `${data.averageMinutes} min`} note="Average" />
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <div className={cardCls}>
-              <h4 className="text-xs font-bold text-[#6E6E73]">Best sellers</h4>
-              {data.topItems.length === 0 && <p className="text-xs text-[#545454] mt-2">No delivered orders yet.</p>}
-              <ol className="mt-2 space-y-1.5 text-xs">
+              <h4 className="text-[13px] font-bold text-[#6E6E73]">Best sellers</h4>
+              {data.topItems.length === 0 && <p className="text-[13px] text-[#545454] mt-2">No delivered orders yet.</p>}
+              <ol className="mt-2 space-y-1.5 text-[13px]">
                 {data.topItems.map((i) => (
                   <li key={i.name} className="flex justify-between gap-3">
                     <span className="font-semibold truncate">{i.name}</span>
@@ -58,8 +58,8 @@ export const LiveAnalytics: React.FC = () => {
               </ol>
             </div>
             <div className={cardCls}>
-              <h4 className="text-xs font-bold text-[#6E6E73]">How people pay</h4>
-              <dl className="mt-2 space-y-1.5 text-xs">
+              <h4 className="text-[13px] font-bold text-[#6E6E73]">How people pay</h4>
+              <dl className="mt-2 space-y-1.5 text-[13px]">
                 {([['Mobile Money', data.paymentShare.momo], ['Card', data.paymentShare.card], ['Cash', data.paymentShare.cash]] as const).map(([k, v]) => (
                   <div key={k} className="flex justify-between">
                     <dt className="font-semibold">{k}</dt>
@@ -92,24 +92,24 @@ export const LiveCustomers: React.FC = () => {
   return (
     <div className={page}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h3 className="text-base font-extrabold text-black">Customers{data ? ` (${data.total})` : ''}</h3>
+        <h3 className="text-base font-semibold text-black">Customers{data ? ` (${data.total})` : ''}</h3>
         <label className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8E8E93]" aria-hidden />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#6E6E73]" aria-hidden />
           <input
             type="search"
             aria-label="Search customers by name or phone"
             placeholder="Name or phone"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="pl-8 pr-3 py-2 bg-white border border-[#E0E0E0] rounded-[8px] text-xs"
+            className="pl-8 pr-3 py-2 bg-white border border-[#E0E0E0] rounded-[12px] text-[13px]"
           />
         </label>
       </div>
       {error && <Problem text={error} />}
       {!data && !error && <Loading />}
       {data && (
-        <div className="bg-white rounded-[12px] border border-[#F0F0F0] overflow-x-auto">
-          <table className="w-full min-w-[520px] text-left text-xs">
+        <div className="bg-white rounded-[16px] border border-[#ECECEE] overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-[13px]">
             <thead className="bg-[#F6F6F6] text-[#545454]">
               <tr>{['Name', 'Phone', 'Orders', 'Spent', 'Last order'].map((h) => <th key={h} className="p-3.5">{h}</th>)}</tr>
             </thead>
@@ -117,7 +117,7 @@ export const LiveCustomers: React.FC = () => {
               {data.customers.map((c) => (
                 <tr key={c.id}>
                   <td className="p-3.5 font-bold text-black">{c.name}</td>
-                  <td className="p-3.5 font-mono">{c.phone}</td>
+                  <td className="p-3.5">{c.phone}</td>
                   <td className="p-3.5">{c.orders}</td>
                   <td className="p-3.5">GHS {c.spent.toFixed(2)}</td>
                   <td className="p-3.5">{c.lastOrderAt ? new Date(c.lastOrderAt).toLocaleDateString('en-GH') : '—'}</td>
@@ -145,9 +145,9 @@ const SMS = {
 } as const;
 
 const StatusRow: React.FC<{ label: string; text: string; ok: boolean }> = ({ label, text, ok }) => (
-  <div className="flex items-center justify-between gap-4 py-2.5 text-xs">
+  <div className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
     <dt className="font-bold text-black">{label}</dt>
-    <dd className={`text-right font-semibold ${ok ? 'text-[#1F8A3B]' : 'text-amber-700'}`}>{text}</dd>
+    <dd className={`text-right font-semibold ${ok ? 'text-[#0B7A4B]' : 'text-amber-700'}`}>{text}</dd>
   </div>
 );
 
@@ -199,15 +199,15 @@ export const LiveSettings: React.FC = () => {
   return (
     <div className={page}>
       <div className={cardCls}>
-        <h3 className="text-sm font-extrabold text-black">{adminProfile.name}</h3>
-        <p className="text-xs text-[#545454]">{adminProfile.email}</p>
+        <h3 className="text-sm font-semibold text-black">{adminProfile.name}</h3>
+        <p className="text-[13px] text-[#545454]">{adminProfile.email}</p>
       </div>
       {error && <Problem text={error} />}
       {!data && !error && <Loading />}
       {data && (
         <>
           <form onSubmit={save} className={`${cardCls} space-y-2`}>
-            <label htmlFor="delivery-fee" className="block text-xs font-bold text-black">Delivery fee (GHS)</label>
+            <label htmlFor="delivery-fee" className="block text-[13px] font-bold text-black">Delivery fee (GHS)</label>
             <div className="flex gap-2">
               <input
                 id="delivery-fee"
@@ -218,14 +218,14 @@ export const LiveSettings: React.FC = () => {
                 required
                 value={fee}
                 onChange={(e) => setFee(e.target.value)}
-                className="w-32 font-bold px-3 py-2 rounded-[8px] border border-[#E0E0E0] text-xs"
+                className="w-32 font-bold px-3 py-2 rounded-[12px] border border-[#E0E0E0] text-[13px]"
               />
-              <button type="submit" disabled={busy || fee === '' || Number(fee) === data.deliveryFeeGhs} className="px-4 rounded-[8px] bg-black text-white text-xs font-bold disabled:opacity-40">Save</button>
+              <button type="submit" disabled={busy || fee === '' || Number(fee) === data.deliveryFeeGhs} className="px-4 rounded-[12px] bg-forest text-white text-[13px] font-bold disabled:opacity-40">Save</button>
             </div>
-            <p className="text-[11px] text-[#545454]">Charged on every new order. Riders earn 80% of it. Orders further than {data.maxDeliveryKm} km from the kitchen are refused.</p>
+            <p className="text-[13px] text-[#545454]">Charged on every new order. Riders earn 80% of it. Orders further than {data.maxDeliveryKm} km from the kitchen are refused.</p>
           </form>
           <div className={cardCls}>
-            <h4 className="text-xs font-bold text-[#6E6E73]">Connected services</h4>
+            <h4 className="text-[13px] font-bold text-[#6E6E73]">Connected services</h4>
             <dl className="divide-y divide-[#F0F0F0]">
               <StatusRow label="Paystack payments" text={PAYMENTS[data.payments][0]} ok={PAYMENTS[data.payments][1]} />
               <StatusRow label="SMS sign-in codes" text={SMS[data.sms][0]} ok={SMS[data.sms][1]} />
@@ -235,11 +235,11 @@ export const LiveSettings: React.FC = () => {
                 ok={data.storage.ok && data.storage.engine === 'postgres'}
               />
             </dl>
-            <p className="text-[11px] text-[#545454] mt-2 break-all">Paystack webhook address: {API_BASE}/payments/webhook</p>
+            <p className="text-[13px] text-[#545454] mt-2 break-all">Paystack webhook address: {API_BASE}/payments/webhook</p>
           </div>
           <div className={`${cardCls} flex items-center justify-between gap-4 flex-wrap`}>
-            <p className="text-xs text-[#545454] max-w-md">Download all accounts and orders, without passwords. The file holds customers' personal details, so keep it somewhere private.</p>
-            <button type="button" onClick={download} disabled={busy} className="px-3.5 py-2 rounded-[8px] border border-[#E0E0E0] text-xs font-bold flex items-center gap-1.5 disabled:opacity-40">
+            <p className="text-[13px] text-[#545454] max-w-md">Download all accounts and orders, without passwords. The file holds customers' personal details, so keep it somewhere private.</p>
+            <button type="button" onClick={download} disabled={busy} className="px-3.5 py-2 rounded-[12px] border border-[#E0E0E0] text-[13px] font-bold flex items-center gap-1.5 disabled:opacity-40">
               <Download className="w-3.5 h-3.5" aria-hidden /> Download backup
             </button>
           </div>
@@ -267,7 +267,7 @@ export const LiveOrderActions: React.FC<{ order: Order }> = ({ order }) => {
   const open = !['delivered', 'declined'].includes(order.status);
   const refundDue = order.refund?.status === 'due';
   if (!open && !order.refund) return null;
-  const btn = 'px-2.5 min-h-[32px] rounded-[6px] border border-[#E0E0E0] text-[11px] font-bold disabled:opacity-40';
+  const btn = 'px-2.5 min-h-[32px] rounded-[6px] border border-[#E0E0E0] text-[13px] font-bold disabled:opacity-40';
   return (
     <div className="flex flex-wrap items-center gap-1.5 pt-1">
       {open && order.driver && (
@@ -282,7 +282,7 @@ export const LiveOrderActions: React.FC<{ order: Order }> = ({ order }) => {
       )}
       {refundDue && (
         <>
-          <button type="button" disabled={busy} className={`${btn} bg-black text-white`} onClick={() => run(`Refund GHS ${order.refund!.amount.toFixed(2)} for ${order.orderNumber} through Paystack? This sends real money back.`, () => api.refundOrder(order.id, false))}>
+          <button type="button" disabled={busy} className={`${btn} bg-forest text-white`} onClick={() => run(`Refund GHS ${order.refund!.amount.toFixed(2)} for ${order.orderNumber} through Paystack? This sends real money back.`, () => api.refundOrder(order.id, false))}>
             Refund GHS {order.refund!.amount.toFixed(2)}
           </button>
           <button type="button" disabled={busy} className={btn} onClick={() => run(`Mark ${order.orderNumber} as already refunded? No money is sent.`, () => api.refundOrder(order.id, true))}>
@@ -290,7 +290,7 @@ export const LiveOrderActions: React.FC<{ order: Order }> = ({ order }) => {
           </button>
         </>
       )}
-      {order.refund && !refundDue && <span className="text-[11px] text-[#545454]">Refund {order.refund.status === 'done' ? 'sent' : 'requested'}: GHS {order.refund.amount.toFixed(2)}</span>}
+      {order.refund && !refundDue && <span className="text-[13px] text-[#545454]">Refund {order.refund.status === 'done' ? 'sent' : 'requested'}: GHS {order.refund.amount.toFixed(2)}</span>}
     </div>
   );
 };

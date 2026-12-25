@@ -3,9 +3,10 @@ import { OrderService, OrderError } from '../services/OrderService';
 import { PricingError, priceOrder } from '../services/PricingService';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { userRow } from '../database/db';
+import { AccountError } from '../services/AccountService';
 
 function sendError(res: Response, err: any, fallback: string) {
-  if (err instanceof OrderError) {
+  if (err instanceof OrderError || err instanceof AccountError) {
     res.status(err.status).json({ error: err.message });
   } else if (err instanceof PricingError) {
     res.status(400).json({ error: err.message });
@@ -78,6 +79,15 @@ export class OrderController {
       res.json(order);
     } catch (err) {
       sendError(res, err, 'Could not cancel this order.');
+    }
+  }
+
+  static async rateCustomer(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      await OrderService.rateCustomer(String(req.params.id), req.user!.id, req.body.stars);
+      res.json({ success: true });
+    } catch (err) {
+      sendError(res, err, 'Could not save your rating.');
     }
   }
 

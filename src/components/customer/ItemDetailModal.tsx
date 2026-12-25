@@ -103,10 +103,10 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ product, onClo
           {product.sizes.length > 0 && (
             <div className="space-y-2 border-t border-black/[0.05] pt-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-[#0B0B0C] uppercase tracking-wider">
+                <h3 className="text-[15px] font-semibold text-[#0B0B0C]">
                   Select Size
                 </h3>
-                <span className="text-[10px] text-[#8E8E93]">Required</span>
+                <span className="text-[10px] text-[#6E6E73]">Required</span>
               </div>
 
               <div className="space-y-1.5" role="radiogroup" aria-label="Size">
@@ -121,7 +121,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ product, onClo
                       onClick={() => setSelectedSize(size)}
                       className={`w-full min-h-[48px] p-3 rounded-[14px] flex items-center justify-between cursor-pointer transition-all apple-press ${
                         isSelected
-                          ? 'bg-black text-white shadow-xs'
+                          ? 'bg-forest text-white shadow-xs'
                           : 'bg-black/[0.03] text-black hover:bg-black/[0.06]'
                       }`}
                     >
@@ -131,7 +131,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ product, onClo
                             isSelected ? 'border-white bg-white' : 'border-[#8E8E93]'
                           }`}
                         >
-                          {isSelected && <div className="w-2 h-2 rounded-full bg-black" />}
+                          {isSelected && <div className="w-2 h-2 rounded-full bg-forest" />}
                         </div>
                         <span className="text-[13px] font-semibold">{size.name}</span>
                       </div>
@@ -149,10 +149,10 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ product, onClo
           {product.addons.length > 0 && (
             <div className="space-y-2 border-t border-black/[0.05] pt-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-[#0B0B0C] uppercase tracking-wider">
+                <h3 className="text-[15px] font-semibold text-[#0B0B0C]">
                   Extra Toppings & Add-ons
                 </h3>
-                <span className="text-[10px] text-[#8E8E93]">Optional</span>
+                <span className="text-[10px] text-[#6E6E73]">Optional</span>
               </div>
 
               <div className="space-y-1.5">
@@ -167,7 +167,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ product, onClo
                       onClick={() => toggleAddon(addon)}
                       className={`w-full min-h-[48px] p-3 rounded-[14px] flex items-center justify-between cursor-pointer transition-all apple-press ${
                         isSelected
-                          ? 'bg-black text-white shadow-xs'
+                          ? 'bg-forest text-white shadow-xs'
                           : 'bg-black/[0.03] text-black hover:bg-black/[0.06]'
                       }`}
                     >
@@ -191,7 +191,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ product, onClo
 
           {/* Special Instructions */}
           <div className="space-y-1.5 border-t border-black/[0.05] pt-3">
-            <label htmlFor="item-instructions" className="block text-xs font-bold text-[#0B0B0C] uppercase tracking-wider">
+            <label htmlFor="item-instructions" className="block text-[15px] font-semibold text-[#0B0B0C]">
               Special Instructions
             </label>
             <input
@@ -202,7 +202,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ product, onClo
               placeholder="e.g. No pickles, dressing on the side..."
               value={specialInstructions}
               onChange={(e) => setSpecialInstructions(e.target.value)}
-              className="w-full text-xs bg-black/[0.03] px-3 py-2.5 rounded-[12px] border border-black/[0.04] text-[#0B0B0C] placeholder:text-[#8E8E93] focus:outline-none focus:bg-white focus:border-black/20"
+              className="w-full text-xs bg-black/[0.03] px-3 py-2.5 rounded-[12px] border border-black/[0.04] text-[#0B0B0C] placeholder:text-[#6E6E73] focus:outline-none focus:bg-white focus:border-black/20"
             />
           </div>
         </div>
@@ -234,7 +234,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({ product, onClo
           <button
             type="button"
             onClick={handleAdd}
-            className="flex-1 min-w-0 bg-black text-white font-bold py-3.5 rounded-[16px] text-sm flex items-center justify-between px-4 shadow-[0_8px_20px_rgba(0,0,0,0.2)] apple-press"
+            className="flex-1 min-w-0 bg-forest text-white font-bold py-3.5 rounded-[16px] text-sm flex items-center justify-between px-4 shadow-[0_8px_20px_rgba(0,0,0,0.2)] apple-press"
           >
             <span>Add to Order</span>
             <span>GHS {lineTotal.toFixed(2)}</span>

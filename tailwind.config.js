@@ -14,6 +14,9 @@ export default {
           accent: '#111110',
           muted: '#F6F6F6'
         },
+        // Customer app: deep green for actions, yellow for highlights
+        forest: '#0A4A35',
+        sun: '#FFC72C',
         caution: '#E8950A',
         critical: '#E54D2E'
       },

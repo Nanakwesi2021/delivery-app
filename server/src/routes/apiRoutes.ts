@@ -6,7 +6,7 @@ import { DriverController } from '../controllers/DriverController';
 import { PaymentController } from '../controllers/PaymentController';
 import { PrivacyController } from '../controllers/PrivacyController';
 import { requireAuth, requireRole, wrap } from '../middleware/auth';
-import { validate, driverSignupSchema, loginSchema, otpSchema, sendOtpSchema, createOrderSchema, updateOrderStatusSchema, menuItemSchema, driverLocationSchema, offerActionSchema, initPaymentSchema, phoneSignupSchema, profileUpdateSchema, kitchenStatusSchema, driverOnlineSchema, prepChecklistSchema, quoteSchema, refundSchema, adminSettingsSchema, payoutNumberSchema } from '../middleware/validate';
+import { validate, driverSignupSchema, loginSchema, otpSchema, sendOtpSchema, createOrderSchema, updateOrderStatusSchema, menuItemSchema, driverLocationSchema, offerActionSchema, initPaymentSchema, phoneSignupSchema, profileUpdateSchema, kitchenStatusSchema, driverOnlineSchema, prepChecklistSchema, quoteSchema, refundSchema, adminSettingsSchema, payoutNumberSchema, customerRatingSchema } from '../middleware/validate';
 import { exportStore, setSetting, storageStatus } from '../database/db';
 import { analytics, customerDirectory, overview } from '../services/ReportService';
 import { OtpService } from '../services/OtpService';
@@ -82,6 +82,7 @@ apiRouter.post('/orders/:id/cancel', requireAuth, requireRole('customer'), Order
 apiRouter.patch('/orders/:id/status', requireAuth, requireRole('kitchen', 'driver', 'admin'), validate(updateOrderStatusSchema), OrderController.updateStatus);
 apiRouter.post('/orders/:id/prep-checklist', requireAuth, requireRole('kitchen', 'admin'), validate(prepChecklistSchema), OrderController.togglePrepChecklist);
 
+apiRouter.post('/orders/:id/rate-customer', requireAuth, requireRole('driver'), validate(customerRatingSchema), OrderController.rateCustomer);
 apiRouter.post('/orders/:id/unassign', requireAuth, requireRole('admin'), OrderController.unassignRider);
 apiRouter.post('/orders/:id/refund', requireAuth, requireRole('admin'), validate(refundSchema), OrderController.refund);
 

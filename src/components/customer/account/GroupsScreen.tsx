@@ -51,7 +51,7 @@ export const GroupsScreen: React.FC<ScreenProps & { onBrowseMenu: () => void }> 
       <p className="text-[14px] text-[#6E6E73] leading-relaxed">
         Save your office, family or team with where they eat. Start an order for them in one tap — the address and a note for the kitchen are filled in for you.
       </p>
-      {shared && <p className="text-[13px] text-[#1E8E3E] font-semibold" role="status">{shared}</p>}
+      {shared && <p className="text-[13px] text-[#0B7A4B] font-semibold" role="status">{shared}</p>}
 
       {data.loading && !data.data ? (
         <Loading />
@@ -86,7 +86,7 @@ export const GroupsScreen: React.FC<ScreenProps & { onBrowseMenu: () => void }> 
                 </span>
               </button>
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => orderFor(g)} className="min-h-[44px] rounded-[12px] bg-black text-white text-[14px] font-bold flex items-center justify-center gap-1.5 apple-press">
+                <button type="button" onClick={() => orderFor(g)} className="min-h-[44px] rounded-[12px] bg-forest text-white text-[14px] font-bold flex items-center justify-center gap-1.5 apple-press">
                   <UtensilsCrossed className="w-4 h-4" aria-hidden /> Start order
                 </button>
                 <button type="button" onClick={() => invite(g)} className="min-h-[44px] rounded-[12px] bg-white border border-black/10 text-black text-[14px] font-bold flex items-center justify-center gap-1.5 apple-press">
@@ -199,7 +199,7 @@ const GroupSheet: React.FC<{
             role="radio"
             aria-checked={emoji === e}
             onClick={() => setEmoji(e)}
-            className={`w-11 h-11 shrink-0 rounded-[12px] text-[22px] flex items-center justify-center border ${emoji === e ? 'border-black bg-[#F3F3F5]' : 'border-black/10'}`}
+            className={`w-11 h-11 shrink-0 rounded-[12px] text-[22px] flex items-center justify-center border ${emoji === e ? 'border-forest bg-[#F3F3F5]' : 'border-black/10'}`}
           >
             {e}
           </button>
@@ -210,7 +210,7 @@ const GroupSheet: React.FC<{
       <div className="space-y-1.5">
         <span className="flex items-center justify-between">
           <span className="text-[13px] font-bold text-[#3A3A3C]">Who's in it</span>
-          <button type="button" onClick={onManagePeople} className="text-[13px] font-bold text-[#007AFF]">
+          <button type="button" onClick={onManagePeople} className="text-[13px] font-bold text-[#0062CC]">
             Manage People
           </button>
         </span>
@@ -227,7 +227,7 @@ const GroupSheet: React.FC<{
                   aria-pressed={on}
                   onClick={() => setMembers(on ? members.filter((m) => m !== p.id) : [...members, p.id])}
                   className={`px-3 min-h-[40px] rounded-full text-[14px] font-semibold border flex items-center gap-1.5 ${
-                    on ? 'bg-black text-white border-black' : 'bg-white text-black border-black/15'
+                    on ? 'bg-forest text-white border-forest' : 'bg-white text-black border-black/15'
                   }`}
                 >
                   {on && <Check className="w-3.5 h-3.5" aria-hidden />}
@@ -250,7 +250,7 @@ const GroupSheet: React.FC<{
                 aria-pressed={placeAddress === p.address}
                 onClick={() => setPlaceAddress(placeAddress === p.address ? '' : p.address)}
                 className={`px-3 min-h-[40px] rounded-full text-[14px] font-semibold border ${
-                  placeAddress === p.address ? 'bg-black text-white border-black' : 'bg-white text-black border-black/15'
+                  placeAddress === p.address ? 'bg-forest text-white border-forest' : 'bg-white text-black border-black/15'
                 }`}
               >
                 {p.label}
@@ -264,7 +264,7 @@ const GroupSheet: React.FC<{
           placeholder="Address (optional)"
           aria-label="Group address"
           maxLength={300}
-          className="w-full text-base px-3.5 py-3 rounded-[12px] bg-[#F6F6F8] border border-black/[0.06] text-black focus:outline-none focus:border-black"
+          className="w-full text-base px-3.5 py-3 rounded-[12px] bg-[#F6F6F8] border border-black/[0.06] text-black focus:outline-none focus:border-forest"
         />
       </div>
 

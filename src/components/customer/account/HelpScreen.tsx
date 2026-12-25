@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MessageCircle, Phone, Mail, ChevronDown, Send, Package, LifeBuoy, CheckCircle2 } from 'lucide-react';
+import { MessageCircle, Phone, Mail, Send, Package, LifeBuoy, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import {
   accountApi,
@@ -8,35 +8,9 @@ import {
   SupportTicket,
   SUPPORT_CATEGORY_LABEL
 } from '../../../services/account';
-import { SubScreen, Sheet, SectionTitle, Card, Row, RowList, Field, Button, Badge, EmptyState, ErrorBox, Loading, useLoad, timeAgo, ghs } from './ui';
-import type { AccountNavParams, ScreenProps } from './types';
-
-const FAQ: { q: string; a: string }[] = [
-  {
-    q: 'Where is my order?',
-    a: 'Open the Orders tab and tap your order. Once a rider picks it up you can follow them live on the map.'
-  },
-  {
-    q: 'Can I cancel my order?',
-    a: 'You can cancel from the tracking screen until the kitchen accepts it. After that, send us a request below and we will help.'
-  },
-  {
-    q: 'I paid but the order says payment pending',
-    a: 'Mobile Money can take a minute to confirm. If it still says pending after 10 minutes, send a payment request below with your order.'
-  },
-  {
-    q: 'How do I tell the kitchen about allergies?',
-    a: 'Add them in Account › Settings or the Privacy checkup. They are printed on every order ticket the kitchen sees.'
-  },
-  {
-    q: 'What is FreshBite Cash?',
-    a: 'Credit in your Wallet from invites and refunds. Switch it on at checkout to take it off your total. If an order is cancelled, the cash comes back.'
-  },
-  {
-    q: 'Where do you deliver?',
-    a: 'Within about 12 km of our Osu kitchen. The map shows if your pin is too far.'
-  }
-];
+import { FAQ } from './faq';
+import { SubScreen, Sheet, FaqList, SectionTitle, Card, Row, RowList, Field, Button, Badge, EmptyState, ErrorBox, Loading, useLoad, timeAgo, ghs } from './ui';
+import type { AccountNavParams } from './types';
 
 const STATUS_BADGE: Record<SupportTicket['status'], React.ReactNode> = {
   open: <Badge tone="amber">Waiting</Badge>,
@@ -44,10 +18,11 @@ const STATUS_BADGE: Record<SupportTicket['status'], React.ReactNode> = {
   closed: <Badge tone="gray">Closed</Badge>
 };
 
-export const HelpScreen: React.FC<ScreenProps & { params?: AccountNavParams }> = ({ onBack, params }) => {
-  const { storeConfig, orders, isDemo } = useApp();
-  const tickets = useLoad(() => accountApi.tickets());
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
+/** Opened from the profile (with a back button) and as the Support tab (without). */
+export const HelpScreen: React.FC<{ onBack?: () => void; params?: AccountNavParams }> = ({ onBack, params }) => {
+  const { storeConfig, orders, isDemo, authStatus, requestSignIn } = useApp();
+  const signedIn = isDemo || authStatus === 'signedIn';
+  const tickets = useLoad(async () => (signedIn ? accountApi.tickets() : []), [signedIn]);
   const [composer, setComposer] = useState<{ category: SupportCategory; orderId?: string; subject?: string } | null>(
     params?.helpCategory ? { category: params.helpCategory, orderId: params.helpOrderId, subject: params.helpSubject } : null
   );
@@ -68,7 +43,7 @@ export const HelpScreen: React.FC<ScreenProps & { params?: AccountNavParams }> =
   const recent = orders.slice(0, 3);
 
   return (
-    <SubScreen title="Help" onBack={onBack}>
+    <SubScreen title={onBack ? 'Help' : 'Support'} onBack={onBack}>
       {(support?.whatsapp || support?.phone || support?.email) && (
         <section>
           <SectionTitle>Talk to us</SectionTitle>
@@ -110,37 +85,27 @@ export const HelpScreen: React.FC<ScreenProps & { params?: AccountNavParams }> =
 
       <section>
         <SectionTitle>Common questions</SectionTitle>
-        <Card className="px-4">
-          <RowList>
-            {FAQ.map((f, i) => (
-              <div key={f.q}>
-                <button
-                  type="button"
-                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  aria-expanded={openFaq === i}
-                  className="w-full min-h-[56px] py-3 flex items-center justify-between gap-3 text-left"
-                >
-                  <span className="text-[15px] font-semibold text-black">{f.q}</span>
-                  <ChevronDown className={`w-4 h-4 shrink-0 text-[#8E8E93] transition-transform ${openFaq === i ? 'rotate-180' : ''}`} aria-hidden />
-                </button>
-                {openFaq === i && <p className="pb-4 -mt-1 text-[14px] text-[#3A3A3C] leading-relaxed">{f.a}</p>}
-              </div>
-            ))}
-          </RowList>
-        </Card>
+        <FaqList items={FAQ.slice(0, 5)} />
       </section>
 
       <section>
         <SectionTitle
           action={
-            <button type="button" onClick={() => setComposer({ category: 'other' })} className="text-[14px] font-bold text-[#007AFF]">
+            <button type="button" onClick={() => (signedIn ? setComposer({ category: 'other' }) : requestSignIn())} className="text-[14px] font-bold text-[#0062CC]">
               New request
             </button>
           }
         >
           Your requests
         </SectionTitle>
-        {tickets.loading && !tickets.data ? (
+        {!signedIn ? (
+          <EmptyState
+            icon={<LifeBuoy className="w-6 h-6" />}
+            title="Sign in to message us"
+            body="We reply here and in your Inbox, so we need to know who you are."
+            action={<Button onClick={requestSignIn}>Sign in</Button>}
+          />
+        ) : tickets.loading && !tickets.data ? (
           <Loading />
         ) : tickets.error ? (
           <ErrorBox message={tickets.error} onRetry={tickets.reload} />
@@ -238,7 +203,7 @@ const NewRequestSheet: React.FC<{
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value as SupportCategory)}
-          className="w-full text-base px-3.5 py-3 rounded-[12px] bg-[#F6F6F8] border border-black/[0.06] text-black focus:outline-none focus:border-black"
+          className="w-full text-base px-3.5 py-3 rounded-[12px] bg-[#F6F6F8] border border-black/[0.06] text-black focus:outline-none focus:border-forest"
         >
           {(Object.keys(SUPPORT_CATEGORY_LABEL) as SupportCategory[]).map((c) => (
             <option key={c} value={c}>
@@ -299,14 +264,14 @@ const ThreadSheet: React.FC<{ ticket: SupportTicket; onClose: () => void; onChan
                 placeholder="Add a message"
                 aria-label="Add a message"
                 maxLength={2000}
-                className="flex-1 min-w-0 text-base px-3.5 py-3 rounded-[12px] bg-[#F6F6F8] border border-black/[0.06] focus:outline-none focus:border-black"
+                className="flex-1 min-w-0 text-base px-3.5 py-3 rounded-[12px] bg-[#F6F6F8] border border-black/[0.06] focus:outline-none focus:border-forest"
               />
               <button
                 type="button"
                 aria-label="Send"
                 disabled={!reply.trim() || busy}
                 onClick={() => run(() => accountApi.replyTicket(ticket.id, reply.trim()))}
-                className="w-12 h-12 shrink-0 rounded-[12px] bg-black text-white flex items-center justify-center disabled:opacity-40"
+                className="w-12 h-12 shrink-0 rounded-[12px] bg-forest text-white flex items-center justify-center disabled:opacity-40"
               >
                 <Send className="w-4 h-4" aria-hidden />
               </button>
@@ -328,12 +293,12 @@ const ThreadSheet: React.FC<{ ticket: SupportTicket; onClose: () => void; onChan
           <div key={i} className={`flex ${m.from === 'customer' ? 'justify-end' : 'justify-start'}`}>
             <div
               className={`max-w-[85%] rounded-[16px] px-3.5 py-2.5 ${
-                m.from === 'customer' ? 'bg-black text-white rounded-br-[6px]' : 'bg-[#F3F3F5] text-black rounded-bl-[6px]'
+                m.from === 'customer' ? 'bg-forest text-white rounded-br-[6px]' : 'bg-[#F3F3F5] text-black rounded-bl-[6px]'
               }`}
             >
               {m.from === 'support' && <p className="text-[11px] font-bold text-[#6E6E73] mb-0.5">{m.name || 'FreshBite support'}</p>}
               <p className="text-[14px] leading-snug whitespace-pre-wrap">{m.body}</p>
-              <p className={`text-[11px] mt-1 ${m.from === 'customer' ? 'text-white/60' : 'text-[#8E8E93]'}`}>{timeAgo(m.at)}</p>
+              <p className={`text-[11px] mt-1 ${m.from === 'customer' ? 'text-white/60' : 'text-[#6E6E73]'}`}>{timeAgo(m.at)}</p>
             </div>
           </div>
         ))}

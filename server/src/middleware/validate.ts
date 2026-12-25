@@ -81,7 +81,8 @@ export const createOrderSchema = z.object({
   recipient: z.object({
     name: z.string().trim().min(1).max(80),
     phone: z.string().min(9).max(16)
-  }).optional()
+  }).optional(),
+  groupCartId: z.string().max(80).optional()
 });
 
 export const updateOrderStatusSchema = z.object({
@@ -164,8 +165,43 @@ export const preferencesSchema = z.object({
   marketingOptIn: z.boolean().optional(),
   orderUpdates: z.boolean().optional(),
   simpleMode: z.boolean().optional(),
-  privacyCheckupAt: z.string().datetime().nullable().optional()
+  privacyCheckupAt: z.string().datetime().nullable().optional(),
+  avatar: z.string().regex(/^[a-z]{1,20}$/).optional(),
+  favorites: z.array(z.string().min(1).max(100)).max(200).optional()
 });
+
+export const giftCardSchema = z.object({
+  amount: z.number().int().min(20).max(1000),
+  recipientName: z.string().trim().max(60).optional().default(''),
+  message: z.string().trim().max(200).optional().default(''),
+  design: z.string().regex(/^[a-z]{1,20}$/).optional().default('classic'),
+  method: z.enum(['momo', 'card']),
+  callbackUrl: z.string().url().optional()
+});
+
+export const giftCodeSchema = z.object({ code: z.string().trim().min(8).max(40) });
+
+export const groupCartSchema = z.object({ name: z.string().trim().min(1).max(60) });
+export const groupCartJoinSchema = z.object({ code: z.string().trim().min(4).max(20) });
+// The host's order puts "For <name>" in front of each note, so notes here are kept shorter than an order allows.
+export const groupCartPicksSchema = z.object({ items: cartItems.or(z.array(z.never()).max(0)) }).refine(
+  ({ items }) => items.every((i: { specialInstructions?: string }) => (i.specialInstructions || '').length <= 300),
+  { message: 'Keep notes under 300 characters.', path: ['items'] }
+);
+export const groupCartStatusSchema = z.object({ status: z.enum(['open', 'locked', 'cancelled']) });
+
+const listItems = z.array(z.object({
+  productId: z.string().min(1).max(100),
+  name: z.string().min(1).max(200),
+  sizeId: z.string().max(100).optional(),
+  addonIds: z.array(z.string().max(100)).max(20).optional().default([]),
+  quantity: z.number().int().min(1).max(20)
+})).max(50);
+
+export const shoppingListSchema = z.object({ name: z.string().trim().min(1).max(60), items: listItems.default([]) });
+export const shoppingListUpdateSchema = z.object({ name: z.string().trim().min(1).max(60).optional(), items: listItems.optional() });
+
+export const customerRatingSchema = z.object({ stars: z.number().int().min(1).max(5) });
 
 export const savedPlacesSchema = z.object({
   places: z.array(z.object({

@@ -2,31 +2,41 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
-import { startOnlinePayment, takePendingPaymentOrderId } from '../../services/payments';
+import { PENDING_GIFT, startOnlinePayment, takePendingPaymentOrderId } from '../../services/payments';
+import type { GiftCard } from '../../services/account';
 import { Order } from '../../types';
 
 interface Props {
   reference: string;
   onTrackOrder: (order: Order) => void;
+  onOpenGiftCards: () => void;
   onClose: () => void;
 }
 
 /** Shown when Paystack sends the customer back: confirms the payment with our server. */
-export const PaymentReturnScreen: React.FC<Props> = ({ reference, onTrackOrder, onClose }) => {
+export const PaymentReturnScreen: React.FC<Props> = ({ reference, onTrackOrder, onOpenGiftCards, onClose }) => {
   const { upsertOrder, setActiveOrder } = useApp();
   const [state, setState] = useState<'checking' | 'paid' | 'failed'>('checking');
   const [order, setOrder] = useState<Order | null>(null);
   const [message, setMessage] = useState<string>('');
+  const [isGift, setIsGift] = useState(false);
+  const [giftCard, setGiftCard] = useState<GiftCard | null>(null);
   const [retrying, setRetrying] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    const pendingOrderId = takePendingPaymentOrderId();
+    const pending = takePendingPaymentOrderId();
+    if (pending === PENDING_GIFT) setIsGift(true);
+    const pendingOrderId = pending === PENDING_GIFT ? null : pending;
     // Mobile money can take a few seconds to confirm, so check a few times.
     const check = async (attempt: number): Promise<void> => {
       try {
         const res = await api.verifyPayment(reference);
         if (cancelled) return;
+        if (res.giftCard) {
+          setIsGift(true);
+          setGiftCard(res.giftCard);
+        }
         if (res.order) {
           setOrder(res.order);
           upsertOrder(res.order);
@@ -81,19 +91,20 @@ export const PaymentReturnScreen: React.FC<Props> = ({ reference, onTrackOrder, 
           <CheckCircle2 className="w-14 h-14 text-[#06C167]" aria-hidden />
           <h1 className="text-xl font-extrabold">Payment received</h1>
           <p className="text-sm text-[#6E6E73] max-w-xs">
-            {order ? `Order ${order.orderNumber} is with the kitchen now.` : 'Your order is with the kitchen now.'}
+            {isGift ? `Your ${giftCard ? `GHS ${giftCard.amount.toFixed(2)} ` : ''}gift card is ready to share.` : order ? `Order ${order.orderNumber} is with the kitchen now.` : 'Your order is with the kitchen now.'}
           </p>
           <button
             type="button"
             onClick={() => {
-              if (order) {
+              if (isGift) onOpenGiftCards();
+              else if (order) {
                 setActiveOrder(order);
                 onTrackOrder(order);
               } else onClose();
             }}
-            className="mt-2 w-full max-w-xs bg-black text-white font-bold py-3.5 rounded-[12px] text-sm"
+            className="mt-2 w-full max-w-xs bg-forest text-white font-bold py-3.5 rounded-[12px] text-sm"
           >
-            Track my order
+            {isGift ? 'See my gift card' : 'Track my order'}
           </button>
         </>
       )}
@@ -101,13 +112,16 @@ export const PaymentReturnScreen: React.FC<Props> = ({ reference, onTrackOrder, 
         <>
           <XCircle className="w-14 h-14 text-red-500" aria-hidden />
           <h1 className="text-xl font-extrabold">Payment not completed</h1>
-          <p className="text-sm text-[#6E6E73] max-w-xs">{message} Your order is saved. If money did leave your account, the order updates automatically once Paystack confirms it.</p>
+          <p className="text-sm text-[#6E6E73] max-w-xs">{message}{' '}
+            {isGift
+              ? 'If money did leave your account, the gift card appears under Profile › Gift Cards once Paystack confirms it.'
+              : 'Your order is saved. If money did leave your account, the order updates automatically once Paystack confirms it.'}</p>
           {order && order.paymentStatus !== 'paid' && order.status === 'pending' && (
             <button
               type="button"
               onClick={retry}
               disabled={retrying}
-              className="mt-2 w-full max-w-xs bg-black text-white font-bold py-3.5 rounded-[12px] text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+              className="mt-2 w-full max-w-xs bg-forest text-white font-bold py-3.5 rounded-[12px] text-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {retrying && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}
               Try paying again

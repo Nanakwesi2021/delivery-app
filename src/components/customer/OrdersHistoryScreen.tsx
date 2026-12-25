@@ -32,9 +32,9 @@ export const OrdersHistoryScreen: React.FC<OrdersHistoryScreenProps> = ({ onSele
 
   return (
     <div className="flex-1 flex flex-col bg-white overflow-hidden">
-      <div className="p-4 border-b border-[#F0F0F0] bg-white">
-        <h1 className="text-lg font-extrabold text-[#000000]">Your Orders</h1>
-        <p className="text-xs text-[#545454]">Active deliveries & past orders from FreshBite</p>
+      <div className="px-4 pt-5 pb-2 bg-white">
+        <h1 className="text-[22px] font-semibold text-black">Your orders</h1>
+        <p className="text-[14px] text-[#6E6E73]">Active deliveries & past orders from FreshBite</p>
       </div>
 
       <div className="flex-1 scroll-area p-4 no-scrollbar">
@@ -45,7 +45,7 @@ export const OrdersHistoryScreen: React.FC<OrdersHistoryScreenProps> = ({ onSele
             <button
               type="button"
               onClick={requestSignIn}
-              className="px-5 min-h-[44px] rounded-full bg-black text-white text-sm font-bold"
+              className="px-5 min-h-[44px] rounded-full bg-forest text-white text-sm font-bold"
             >
               Sign in
             </button>
@@ -67,7 +67,7 @@ export const OrdersHistoryScreen: React.FC<OrdersHistoryScreenProps> = ({ onSele
                   <button
                     type="button"
                     onClick={() => onSelectOrder(ord)}
-                    className="w-full text-left p-3.5 rounded-[12px] bg-white border border-[#F0F0F0] hover:border-[#E0E0E0] active:bg-[#FAFAFA] cursor-pointer transition-all space-y-2"
+                    className="w-full text-left p-3.5 rounded-[16px] bg-white border border-[#ECECEE] hover:border-[#E0E0E0] active:bg-[#FAFAFA] cursor-pointer transition-all space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -78,7 +78,7 @@ export const OrdersHistoryScreen: React.FC<OrdersHistoryScreenProps> = ({ onSele
                       </div>
                       <span
                         className={`text-[11px] font-bold px-2 py-0.5 rounded-[100px] whitespace-nowrap ${
-                          isActive ? 'bg-[#000000] text-white' : 'bg-[#F6F6F6] text-[#545454]'
+                          isActive ? 'bg-forest text-white' : 'bg-[#F6F6F6] text-[#545454]'
                         }`}
                       >
                         {labelFor(ord) ?? ord.status.replace(/_/g, ' ')}

@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { customerProfileRow, getSetting, insert, many, one, orderRow, patchOrder, tx } from '../database/db';
+import { customerProfileRow, getSetting, insert, many, one, orderRow, patchOrder, run, tx } from '../database/db';
 import { DispatchService } from './DispatchService';
 import { PaymentService } from './PaymentService';
 import { priceOrder, OrderItemRequest, PricingError } from './PricingService';
@@ -20,6 +20,7 @@ import {
   rewardReferrerIfDue,
   walletBalance
 } from './AccountService';
+import { groupOrderCancelled, groupOrderConfirmed, markGroupOrdered } from './GroupCartService';
 
 export const VALID_TRANSITIONS: Record<string, string[]> = {
   pending: ['accepted', 'cancelled'],
@@ -76,6 +77,8 @@ export interface CreateOrderInput {
   recipient?: { name: string; phone: string };
   /** Made by the app once per checkout, so a retry returns the same order. */
   clientRequestId?: string;
+  /** The group checkout this order pays for. */
+  groupCartId?: string;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -271,6 +274,10 @@ export class OrderService {
       if (walletApplied > 0) {
         await addWalletEntry(customer.id, -walletApplied, 'order_payment', `Used on order ${orderNumber}`, orderId);
       }
+      if (input.groupCartId) {
+        await markGroupOrdered(input.groupCartId, customer.id, orderNumber);
+        if (isReleasedToKitchen(row)) await groupOrderConfirmed(orderNumber);
+      }
       await this.logEvent(orderId, 'pending', customer.id, { total, walletApplied });
 
       const order = (await this.format([row]))[0];
@@ -362,6 +369,7 @@ export class OrderService {
         const refunded = await refundWalletForOrder(row.customer_id, orderId, row.order_number);
         if (refunded > 0) refundNote = `GHS ${refunded.toFixed(2)} FreshBite Cash is back in your wallet.`;
         await releaseRedemption(orderId);
+        await groupOrderCancelled(row.order_number);
         const due = await this.markRefundDue(row);
         if (due > 0) refundNote += ` We're arranging your refund of GHS ${due.toFixed(2)}.`;
       }
@@ -409,6 +417,7 @@ export class OrderService {
         }
         return false;
       }
+      await groupOrderConfirmed(row.order_number);
       emit('room:admin', 'PAYMENT_CONFIRMED', { orderId, reference });
       return true;
     });
@@ -472,6 +481,15 @@ export class OrderService {
       });
     }
     return order;
+  }
+
+  /** The rider rates the customer once, after handing over the food. */
+  static async rateCustomer(orderId: string, driverId: string, stars: number) {
+    const done = await run(
+      `UPDATE orders SET customer_rating = $3 WHERE id = $1 AND driver_id = $2 AND status = 'delivered' AND customer_rating IS NULL`,
+      [orderId, driverId, stars]
+    );
+    if (!done) throw new OrderError('You can rate a customer once, after delivering their order.', 409);
   }
 
   /** Takes the order back from a rider who cannot finish it and looks for another. */

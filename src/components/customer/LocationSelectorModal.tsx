@@ -162,7 +162,7 @@ const DemoLocationSelector: React.FC<LocationSelectorModalProps> = ({ onClose })
         <div className="p-4 border-b border-[#F0F0F0] space-y-3 bg-[#FFFFFF] shrink-0">
           {/* Search Box */}
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8E8E93] pointer-events-none" aria-hidden />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E6E73] pointer-events-none" aria-hidden />
             <input
               type="search"
               enterKeyHint="search"
@@ -171,7 +171,7 @@ const DemoLocationSelector: React.FC<LocationSelectorModalProps> = ({ onClose })
               placeholder="Search area, street, or landmark in Accra..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-16 py-3 bg-[#F6F6F6] border border-[#F0F0F0] rounded-[8px] text-sm font-semibold [&::-webkit-search-cancel-button]:hidden text-black placeholder:text-[#ABABAB] focus:outline-none focus:border-black"
+              className="w-full pl-10 pr-16 py-3 bg-[#F6F6F6] border border-[#F0F0F0] rounded-[8px] text-sm font-semibold [&::-webkit-search-cancel-button]:hidden text-black placeholder:text-[#6E6E73] focus:outline-none focus:border-forest"
             />
             {searchQuery && (
               <button
@@ -193,7 +193,7 @@ const DemoLocationSelector: React.FC<LocationSelectorModalProps> = ({ onClose })
             className="w-full p-3 bg-[#F6F6F6] hover:bg-[#EFEFEF] rounded-[10px] border border-[#F0F0F0] flex items-center justify-between transition-colors text-left"
           >
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-forest text-white flex items-center justify-center shrink-0">
                 <Navigation className={`w-4 h-4 text-[#06C167] ${isDetectingGps ? 'animate-spin' : ''}`} />
               </div>
               <div>
@@ -245,7 +245,7 @@ const DemoLocationSelector: React.FC<LocationSelectorModalProps> = ({ onClose })
                         aria-pressed={newLabel === lbl}
                         className={`text-xs font-bold px-3 min-h-[36px] rounded-[6px] border transition-all ${
                           newLabel === lbl
-                            ? 'bg-black text-white border-black'
+                            ? 'bg-forest text-white border-forest'
                             : 'bg-white text-[#545454] border-[#E0E0E0]'
                         }`}
                       >
@@ -261,13 +261,13 @@ const DemoLocationSelector: React.FC<LocationSelectorModalProps> = ({ onClose })
                     placeholder="Enter street, house number, or building..."
                     value={newAddressText}
                     onChange={(e) => setNewAddressText(e.target.value)}
-                    className="w-full text-sm bg-white px-3 py-2.5 rounded-[6px] border border-[#F0F0F0] focus:outline-none focus:border-black"
+                    className="w-full text-sm bg-white px-3 py-2.5 rounded-[6px] border border-[#F0F0F0] focus:outline-none focus:border-forest"
                   />
                   <button
                     type="button"
                     onClick={handleSaveNewAddress}
                     disabled={!newAddressText.trim()}
-                    className="w-full bg-black text-white text-sm font-bold py-3 rounded-[6px] hover:bg-neutral-800 disabled:opacity-40"
+                    className="w-full bg-forest text-white text-sm font-bold py-3 rounded-[6px] hover:bg-neutral-800 disabled:opacity-40"
                   >
                     Save & Deliver Here
                   </button>
@@ -293,14 +293,14 @@ const DemoLocationSelector: React.FC<LocationSelectorModalProps> = ({ onClose })
                       onClick={() => handleSelectAddress(item.address)}
                       className={`w-full text-left p-3 rounded-[10px] border flex items-center justify-between cursor-pointer transition-all ${
                         isSelected
-                          ? 'border-black bg-[#F6F6F6] shadow-xs'
+                          ? 'border-forest bg-[#F6F6F6] shadow-xs'
                           : 'border-[#F0F0F0] bg-white hover:border-[#E0E0E0]'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0 pr-2">
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                            isSelected ? 'bg-black text-white' : 'bg-[#F6F6F6] text-[#545454]'
+                            isSelected ? 'bg-forest text-white' : 'bg-[#F6F6F6] text-[#545454]'
                           }`}
                         >
                           <Icon className="w-4 h-4" />
@@ -322,7 +322,7 @@ const DemoLocationSelector: React.FC<LocationSelectorModalProps> = ({ onClose })
 
                       <div
                         className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
-                          isSelected ? 'border-black bg-black text-white' : 'border-[#CCCCCC]'
+                          isSelected ? 'border-forest bg-forest text-white' : 'border-[#CCCCCC]'
                         }`}
                       >
                         {isSelected && <Check className="w-3 h-3 stroke-[3]" />}

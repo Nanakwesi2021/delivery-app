@@ -1,18 +1,58 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Briefcase, ChevronDown, House, Loader2, MapPin, Moon, SlidersHorizontal, TicketPercent } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useT } from '../../i18n';
 import { Product } from '../../types';
-import { CATEGORIES } from '../../data/mockData';
+import { onFoodImageError, sizedImage } from '../../utils/image';
+import type { AccountView } from './account/types';
+import { Button, Sheet, Toggle } from './account/ui';
+import { BagArt, BowlArt, TileArt } from './Art';
+import { DishRow, HeartButton, useFavourites } from './DishRow';
 import { ItemDetailModal } from './ItemDetailModal';
 import { LocationSelectorModal } from './LocationSelectorModal';
-import { Search, ChevronDown, Plus, ShoppingBag, ArrowRight, X, Loader2, Moon } from 'lucide-react';
-import { sizedImage, onFoodImageError } from '../../utils/image';
 
 interface HomeScreenProps {
   onOpenCart: () => void;
   onOpenTracking: () => void;
+  onOpenProfile: (view: AccountView) => void;
 }
 
-export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracking }) => {
+interface Browse {
+  category: string;
+  sort: 'menu' | 'low' | 'high';
+  maxPrice: number | null;
+  favourites: boolean;
+}
+const EVERYTHING: Browse = { category: 'All', sort: 'menu', maxPrice: null, favourites: false };
+
+const TILE_COLOURS: Record<string, string> = {
+  burgers: 'bg-[#FFF3E0]',
+  wraps: 'bg-[#EFEFFF]',
+  sides: 'bg-[#FFF9DF]',
+  drinks: 'bg-[#EAF5FF]',
+  smoothies: 'bg-[#FFEDF3]'
+};
+
+const Tile: React.FC<{ label: string; art: string; colour: string; isNew?: boolean; span?: string; onClick: () => void }> = ({ label, art, colour, isNew, span = '', onClick }) => {
+  const t = useT();
+  return (
+    <button type="button" onClick={onClick} className={`relative h-[104px] rounded-[14px] ${colour} ${span} flex flex-col items-center justify-end pb-3 gap-2 apple-press`}>
+      <TileArt kind={art} className="h-[50px]" />
+      <span className="max-w-full px-2 truncate text-[14px] font-medium text-black leading-tight">{t(label)}</span>
+      {isNew && (
+        <span className="absolute -top-1 -left-1.5 -rotate-[20deg] px-2 py-0.5 rounded-full bg-[#0B7A4B] text-white text-[11px] font-semibold leading-tight flex items-center gap-1">
+          <span className="w-1.5 h-1.5 rounded-full bg-white" aria-hidden />
+          New
+        </span>
+      )}
+    </button>
+  );
+};
+
+/** Last tile fills whatever is left of its row of three. */
+const lastSpan = (tiles: number) => ['', 'col-span-3', 'col-span-2'][tiles % 3];
+
+export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracking, onOpenProfile }) => {
   const {
     products,
     user,
@@ -20,352 +60,386 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenCart, onOpenTracki
     cartSubtotal,
     activeOrder,
     isDemo,
+    authStatus,
+    requestSignIn,
     menuStatus,
     reloadMenu,
     storeConfig,
     orderFor,
-    setOrderFor
+    setOrderFor,
+    groupTask,
+    setGroupTask
   } = useApp();
-
-  // Demo uses the fixed design categories; live builds them from whatever the kitchen sells.
-  const categories: string[] = isDemo
-    ? [...CATEGORIES]
-    : ['All', ...Array.from(new Set(products.filter((p) => p.isAvailable).map((p) => p.category)))];
-  const kitchenClosed = !isDemo && storeConfig?.kitchenOpen === false;
-
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const t = useT();
+  const { ids: favourites } = useFavourites();
+  // Null: the home page. Otherwise a list of dishes, by category or filter.
+  const [browse, setBrowse] = useState<Browse | null>(null);
+  const [filtering, setFiltering] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [showLocationModal, setShowLocationModal] = useState<boolean>(false);
+  const [showLocationModal, setShowLocationModal] = useState(false);
 
-  const filteredProducts = products.filter((p) => {
-    const matchesCat = selectedCategory === 'All' || p.category === selectedCategory;
-    const matchesQuery =
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.description.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCat && matchesQuery && p.isAvailable;
-  });
+  const menu = products.filter((p) => p.isAvailable);
+  const categories = [...new Set(menu.map((p) => p.category))];
+  const kitchenClosed = !isDemo && storeConfig?.kitchenOpen === false;
+  const featured = [...menu].sort((a, b) => b.orderCount - a.orderCount || b.rating - a.rating).slice(0, 6);
 
-  // Helper to format short clean address for top bar
-  const getShortAddress = (addr: string) => {
-    if (!addr) return isDemo ? 'Oxford St, Osu' : 'Set delivery address';
-    const parts = addr
-      .split(',')
-      .map((s) => s.trim())
-      // Drop "House 14" / "Hse 3" style prefixes so the street + area shows
-      .filter((p) => p && !/^(house|hse|plot|apt|flat|no\.?)\s*\d+[a-z]?$/i.test(p));
-    return parts.slice(0, 2).join(', ') || addr;
+  const matching = (b: Browse) => {
+    const list = menu.filter(
+      (p) => (b.category === 'All' || p.category === b.category) && (b.maxPrice === null || p.price <= b.maxPrice) && (!b.favourites || favourites.includes(p.id))
+    );
+    return b.sort === 'menu' ? list : list.sort((x, y) => (b.sort === 'low' ? x.price - y.price : y.price - x.price));
   };
 
-  return (
-    <div className="flex-1 flex flex-col bg-[#FBFBFC] overflow-hidden">
-      {/* Apple Glass Frosted Header */}
-      <div className="px-4 pt-3 pb-2.5 apple-glass border-b border-black/[0.04] shrink-0 space-y-2.5 z-20">
-        <div className="flex items-center justify-between gap-3">
-          {/* Location Selector */}
-          <button
-            type="button"
-            onClick={() => setShowLocationModal(true)}
-            aria-label={`Delivering to ${getShortAddress(user.defaultAddress)}. Change delivery address`}
-            className="flex flex-col text-left group min-w-0 flex-1 min-h-[44px] justify-center hover:opacity-80 transition-opacity apple-press"
-          >
-            <div className="flex items-center gap-1">
-              <span className="text-[10px] font-bold text-[#8E8E93] uppercase tracking-wider">
-                Delivering to
-              </span>
-              <ChevronDown className="w-3 h-3 text-[#8E8E93] group-hover:translate-y-0.5 transition-transform" />
-            </div>
-            <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#34C759] shrink-0" />
-              <span className="text-sm font-black text-[#0B0B0C] tracking-tight truncate">
-                {getShortAddress(user.defaultAddress)}
-              </span>
-            </div>
-          </button>
+  const openAccount = (view: AccountView) => (isDemo || authStatus === 'signedIn' ? onOpenProfile(view) : requestSignIn());
 
-          {/* Right Actions: Live Order & Cart */}
-          <div className="flex items-center gap-2 shrink-0">
-            {activeOrder && !['delivered', 'declined'].includes(activeOrder.status) && (
-              <button
-                type="button"
-                onClick={onOpenTracking}
-                className="bg-black text-white text-xs font-bold px-3 min-h-[40px] rounded-full flex items-center gap-1.5 shadow-sm apple-press whitespace-nowrap shrink-0 border border-white/10"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#34C759] animate-pulse" />
-                <span>Track Order</span>
+  const place = user.savedAddresses.find((a) => a.address === user.defaultAddress);
+  const placeLabel = place?.label || (user.defaultAddress ? 'Delivering to' : 'Where to?');
+  const PlaceIcon = /home/i.test(placeLabel) ? House : /work|office/i.test(placeLabel) ? Briefcase : MapPin;
+  const tracking = activeOrder && !['delivered', 'declined'].includes(activeOrder.status) ? activeOrder : null;
+
+  const notices = (
+    <>
+      {tracking && (
+        <button type="button" onClick={onOpenTracking} className="w-full min-h-[56px] px-4 rounded-[14px] bg-[#E3F4EB] flex items-center justify-between gap-3 text-left apple-press">
+          <span className="min-w-0">
+            <span className="block text-[15px] font-semibold text-forest">Your order is in progress</span>
+            <span className="block text-[13px] text-[#3A3A3C]">{tracking.orderNumber}</span>
+          </span>
+          <span className="flex items-center gap-1 text-[14px] font-semibold text-forest shrink-0">
+            Track <ArrowRight className="w-4 h-4" aria-hidden />
+          </span>
+        </button>
+      )}
+      {groupTask?.step === 'adding' && <Doing title="Choosing for the group" name={groupTask.name} onCancel={() => setGroupTask(null)} />}
+      {orderFor && <Doing title="Ordering for" name={orderFor.label} onCancel={() => setOrderFor(null)} />}
+      {kitchenClosed && (
+        <div role="status" className="rounded-[14px] bg-[#FFF6D9] p-4 flex items-start gap-3">
+          <Moon className="w-5 h-5 shrink-0 mt-0.5 text-[#7A5200]" aria-hidden />
+          <div>
+            <p className="text-[15px] font-semibold text-black">The kitchen is closed right now</p>
+            <p className="text-[13px] text-[#3A3A3C] mt-0.5">Have a look at the menu. Ordering opens again when the kitchen does.</p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  const menuState =
+    menuStatus === 'loading' && !products.length ? (
+      <div role="status" className="py-12 flex flex-col items-center gap-3 text-[#6E6E73]">
+        <Loader2 className="w-6 h-6 animate-spin" aria-hidden />
+        <p className="text-[14px] font-medium">Loading the menu…</p>
+      </div>
+    ) : menuStatus === 'error' && !products.length ? (
+      <div role="alert" className="py-12 text-center space-y-3">
+        <p className="text-[14px] font-medium text-[#6E6E73]">We couldn’t load the menu. Check your connection.</p>
+        <button type="button" onClick={reloadMenu} className="px-5 min-h-[44px] rounded-full bg-forest text-white text-[14px] font-semibold apple-press">
+          Try again
+        </button>
+      </div>
+    ) : null;
+
+  const filterButton = (
+    <button type="button" onClick={() => setFiltering(true)} className="shrink-0 min-h-[44px] px-4 rounded-full bg-forest text-white text-[15px] font-medium flex items-center gap-2 apple-press">
+      {t('Filter')} <SlidersHorizontal className="w-[18px] h-[18px]" aria-hidden />
+    </button>
+  );
+
+  return (
+    <div className="relative flex-1 flex flex-col bg-white overflow-hidden">
+      {browse ? (
+        <DishList
+          browse={browse}
+          dishes={matching(browse)}
+          categories={categories}
+          filterButton={filterButton}
+          notices={notices}
+          menuState={menuState}
+          onChange={setBrowse}
+          onBack={() => setBrowse(null)}
+          onOpen={setSelectedProduct}
+        />
+      ) : (
+        <>
+          <header className="shrink-0 px-4 pt-4 pb-3 flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowLocationModal(true)}
+              aria-label={`${placeLabel}: ${user.defaultAddress || 'no address yet'}. Change delivery address`}
+              className="flex-1 min-w-0 min-h-[44px] text-left apple-press"
+            >
+              <span className="flex items-center gap-1.5 text-[17px] font-semibold text-[#2563B8]">
+                <PlaceIcon className="w-5 h-5 shrink-0" aria-hidden />
+                <span className="truncate">{placeLabel}</span>
+                <ChevronDown className="w-4 h-4 shrink-0" aria-hidden />
+              </span>
+              <span className="block truncate text-[14px] text-[#6E6E73]">{user.defaultAddress || 'Set your delivery address'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openAccount('vouchers')}
+              aria-label="Vouchers"
+              className="w-11 h-11 shrink-0 rounded-full bg-[#FFF3CC] text-[#7A5200] flex items-center justify-center apple-press"
+            >
+              <TicketPercent className="w-5 h-5" aria-hidden />
+            </button>
+            {filterButton}
+          </header>
+
+          <div className="flex-1 scroll-area no-scrollbar">
+            <div className="px-4 pt-2 pb-6 space-y-5">
+              {notices}
+
+              <button type="button" onClick={() => openAccount('vouchers')} className="relative w-full h-[84px] rounded-[10px] bg-[#6B1238] overflow-hidden text-left apple-press">
+                <span className="absolute inset-y-0 left-4 w-[56%] flex flex-col justify-center items-start gap-1.5">
+                  <span className="text-[16px] font-semibold text-white leading-[1.15]">A little something off your next meal</span>
+                  <span className="px-2 py-0.5 rounded-full bg-sun text-black text-[13px] font-bold leading-tight">Up to GHS 15 off</span>
+                </span>
+                <BagArt className="absolute right-0 bottom-0 h-full max-[359px]:h-[58px]" />
               </button>
+
+              <div className="grid grid-cols-3 gap-x-3 gap-y-3">
+                {categories.map((c) => (
+                  <Tile key={c} label={c} art={c} colour={TILE_COLOURS[c.toLowerCase()] || 'bg-[#EAF6EF]'} onClick={() => setBrowse({ ...EVERYTHING, category: c })} />
+                ))}
+                <Tile label="Vouchers" art="vouchers" colour="bg-[#FFEDE5]" isNew onClick={() => openAccount('vouchers')} />
+                <Tile label="Group order" art="group" colour="bg-[#F6F3DF]" isNew span={lastSpan(categories.length + 2)} onClick={() => openAccount('group_checkout')} />
+              </div>
+
+              <button type="button" onClick={() => setBrowse(EVERYTHING)} className="relative w-full h-[84px] rounded-[10px] bg-forest overflow-hidden text-left apple-press">
+                <span className="absolute inset-y-0 left-4 flex flex-col justify-center text-[16px] font-semibold text-white leading-[1.2]">
+                  <span>Cooked fresh</span>
+                  <span className="text-sun">in our kitchen</span>
+                  <span>for you</span>
+                </span>
+                <BowlArt className="max-[359px]:hidden absolute right-[72px] top-1 h-[96px]" />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-full bg-sun text-black text-[13px] font-bold">Order now</span>
+              </button>
+            </div>
+
+            <div className="h-2 bg-[#F4F4F5]" />
+
+            {featured.length > 0 && (
+              <section className="pt-6 pb-2">
+                <h2 className="px-4 text-[20px] font-semibold text-black">{t('Featured')}</h2>
+                <ul className="mt-3 px-4 pb-3 flex gap-4 overflow-x-auto no-scrollbar snap-x scroll-px-4">
+                  {featured.map((p, i) => (
+                    <li key={p.id} className="w-[72%] max-w-[300px] shrink-0 snap-start">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProduct(p)}
+                        aria-label={`${p.name}, GHS ${p.price.toFixed(2)}. Customize and add to order`}
+                        className="block w-full apple-press"
+                      >
+                        <img
+                          src={sizedImage(p.imageUrl, 640)}
+                          alt=""
+                          loading={i < 2 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          onError={onFoodImageError}
+                          className="w-full aspect-[1.95] rounded-[12px] object-cover bg-black/[0.04]"
+                        />
+                      </button>
+                      <div className="mt-1.5 flex items-start justify-between gap-2">
+                        <div className="min-w-0 pt-1" aria-hidden>
+                          <p className="truncate text-[16px] font-semibold text-black">{p.name}</p>
+                          <p className="text-[14px] text-[#6E6E73]">GHS {p.price.toFixed(2)}</p>
+                        </div>
+                        <HeartButton product={p} className="-mr-2" />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
-            <button
-              type="button"
-              onClick={onOpenCart}
-              aria-label={cartCount > 0 ? `View cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : 'View cart'}
-              className="relative w-10 h-10 flex items-center justify-center rounded-full bg-black/[0.04] hover:bg-black/[0.08] text-black transition-colors apple-press shrink-0"
-            >
-              <ShoppingBag className="w-[18px] h-[18px]" aria-hidden />
-              {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-black text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center border border-white shadow-xs">
-                  {cartCount}
-                </span>
-              )}
-            </button>
+            <section className="px-4 pt-4 pb-6">
+              {menu.length > 0 && <h2 className="text-[20px] font-semibold text-black">{t('Full menu')}</h2>}
+              <ul className="divide-y divide-black/[0.06]">
+                {menu.map((p) => (
+                  <DishRow key={p.id} product={p} onOpen={() => setSelectedProduct(p)} />
+                ))}
+              </ul>
+              {menuState}
+            </section>
           </div>
-        </div>
+        </>
+      )}
 
-        {/* Apple Style Search Field */}
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#8E8E93] pointer-events-none" aria-hidden />
-          <input
-            type="search"
-            enterKeyHint="search"
-            aria-label="Search dishes"
-            autoComplete="off"
-            placeholder="Search freshly made dishes..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-10 py-2.5 rounded-[12px] bg-black/[0.04] border border-black/[0.03] text-sm font-medium [&::-webkit-search-cancel-button]:hidden placeholder:text-[#8E8E93] text-black focus:outline-none focus:bg-white focus:border-black/20 focus:ring-2 focus:ring-black/5 transition-all"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-[#8E8E93] hover:text-black"
-            >
-              <X className="w-4 h-4" aria-hidden />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Category Pills Bar */}
-      <div
-        role="group"
-        aria-label="Menu categories"
-        className="px-4 py-2 bg-transparent shrink-0 overflow-x-auto no-scrollbar flex items-center gap-2 z-10 snap-x scroll-px-4"
-      >
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            aria-pressed={selectedCategory === cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`px-4 min-h-[36px] snap-start rounded-full text-[13px] font-semibold whitespace-nowrap transition-all duration-200 apple-press ${
-              selectedCategory === cat
-                ? 'bg-black text-white shadow-xs'
-                : 'bg-white/80 backdrop-blur-md text-[#6E6E73] border border-black/[0.04] hover:bg-white hover:text-black'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      {/* Scrollable Food Menu Items List */}
-      <div className="flex-1 scroll-area px-4 pb-4 space-y-3 no-scrollbar">
-        {orderFor && (
-          <div role="status" className="flex items-center justify-between gap-3 rounded-[18px] bg-black text-white px-4 py-3">
-            <span className="min-w-0">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-white/60">Ordering for</span>
-              <span className="block text-sm font-extrabold truncate">{orderFor.label}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setOrderFor(null)}
-              className="px-3 min-h-[36px] rounded-full bg-white/15 text-xs font-bold shrink-0"
-            >
-              Cancel
-            </button>
-          </div>
-        )}
-        {kitchenClosed && (
-          <div role="status" className="flex items-start gap-3 rounded-[18px] bg-[#1C1C1E] text-white p-4">
-            <Moon className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
-            <div>
-              <p className="text-sm font-bold">The kitchen is closed right now</p>
-              <p className="text-xs text-white/70 mt-0.5">Have a look at the menu. Ordering opens again when the kitchen does.</p>
-            </div>
-          </div>
-        )}
-        {/* Apple Editorial Feature Hero Banner */}
-        <div className="relative rounded-[24px] overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.12)] border border-black/[0.06] bg-black group select-none">
-          {/* High-Resolution Background Photography */}
-          <div className="relative h-48 w-full overflow-hidden">
-            <img
-              src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=70"
-              alt=""
-              width={800}
-              height={384}
-              {...{ fetchpriority: 'high' }} /* React 18 has no camelCase prop for this yet */
-              decoding="async"
-              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out"
-            />
-            {/* Deep Multi-Layer Scrim for Flawless Text Legibility */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0C] via-[#0B0B0C]/65 to-black/20" />
-
-            {/* Top Floating Glass Badges */}
-            <div className="absolute top-3 inset-x-3.5 flex items-center justify-between z-10">
-              <span className="bg-[#34C759] text-black text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap">
-                Ghost Kitchen • Osu
-              </span>
-              <div className="bg-black/50 backdrop-blur-xl border border-white/20 text-white text-[10px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-sm whitespace-nowrap">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#34C759] animate-pulse" />
-                <span>20–30 min delivery</span>
-              </div>
-            </div>
-
-            {/* Bottom Content Area */}
-            <div className="absolute bottom-3 inset-x-3.5 z-10 space-y-1.5">
-              <div>
-                <h2 className="text-[17px] font-black text-white tracking-tight leading-tight drop-shadow-xs">
-                  Artisanal Smash Burgers & Craft Bowls
-                </h2>
-                <p className="text-xs text-white/80 font-normal leading-tight mt-0.5">
-                  Made fresh to order with local ingredients & sealed in warm thermal bags.
-                </p>
-              </div>
-
-              {/* Promo Banner Strip */}
-              <div className="flex items-center justify-between bg-white/10 backdrop-blur-xl border border-white/20 p-2 rounded-[14px] shadow-sm">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-white/70 font-medium">Promo code:</span>
-                  <span className="text-xs font-mono font-black text-white bg-black/40 px-2 py-0.5 rounded-[6px] border border-white/10 select-all">
-                    OSUFIRST
-                  </span>
-                </div>
-                <span className="text-[11px] font-black text-[#34C759] tracking-tight">
-                  GHS 15 OFF
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Product Cards Grid / List */}
-        <div>
-        <h2 className="sr-only">Menu</h2>
-        <ul className="space-y-2.5">
-          {filteredProducts.map((product, index) => (
-            <li key={product.id}>
-              <button
-                type="button"
-                onClick={() => setSelectedProduct(product)}
-                aria-label={`${product.name}, GHS ${product.price.toFixed(2)}. Customize and add to order`}
-                className="w-full text-left apple-glass-card rounded-[20px] p-3 flex gap-3 cursor-pointer hover:border-black/10 transition-all duration-200 apple-press group"
-              >
-                {/* Product Image */}
-                <div className="relative w-24 h-24 rounded-[14px] overflow-hidden bg-black/[0.03] shrink-0 border border-black/[0.04]">
-                  <img
-                    src={sizedImage(product.imageUrl, 200)}
-                    alt=""
-                    width={96}
-                    height={96}
-                    loading={index < 3 ? 'eager' : 'lazy'}
-                    decoding="async"
-                    onError={onFoodImageError}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                </div>
-
-                {/* Product Info */}
-                <div className="flex-1 flex flex-col justify-between min-w-0" aria-hidden>
-                  <div className="space-y-0.5">
-                    <h3 className="text-sm font-bold text-[#0B0B0C] truncate tracking-tight">
-                      {product.name}
-                    </h3>
-                    <p className="text-xs text-[#6E6E73] line-clamp-2 leading-relaxed">
-                      {product.description}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-sm font-extrabold text-[#0B0B0C]">
-                      GHS {product.price.toFixed(2)}
-                    </span>
-                    <span className="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center shadow-xs group-hover:bg-neutral-800 transition-colors">
-                      <Plus className="w-4 h-4 stroke-[2.5]" />
-                    </span>
-                  </div>
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
-
-          {menuStatus === 'loading' && products.length === 0 && (
-            <div role="status" className="py-12 flex flex-col items-center gap-3 text-[#6E6E73]">
-              <Loader2 className="w-6 h-6 animate-spin" aria-hidden />
-              <p className="text-sm font-semibold">Loading the menu…</p>
-            </div>
-          )}
-
-          {menuStatus === 'error' && products.length === 0 && (
-            <div role="alert" className="py-12 text-center text-[#6E6E73] space-y-3">
-              <p className="text-sm font-semibold">We couldn’t load the menu. Check your connection.</p>
-              <button
-                type="button"
-                onClick={reloadMenu}
-                className="px-4 min-h-[40px] rounded-full bg-black text-white text-xs font-bold apple-press"
-              >
-                Try again
-              </button>
-            </div>
-          )}
-
-          {menuStatus === 'ready' && filteredProducts.length === 0 && (
-            <div className="py-12 text-center text-[#6E6E73] space-y-3">
-              <p className="text-sm font-semibold">
-                {searchQuery ? `No dishes match “${searchQuery}”.` : 'No dishes in this category right now.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedCategory('All');
-                }}
-                className="px-4 min-h-[40px] rounded-full bg-black text-white text-xs font-bold apple-press"
-              >
-                Show full menu
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Floating Cart Bar (When Cart Has Items) */}
       {cartCount > 0 && (
-        <div className="px-4 pb-2 z-20">
-          <button
-            type="button"
-            onClick={onOpenCart}
-            className="w-full bg-black text-white p-3.5 rounded-[18px] text-sm shadow-[0_12px_32px_rgba(0,0,0,0.25)] flex items-center justify-between font-bold apple-press border border-white/10"
-          >
-            <div className="flex items-center gap-2">
-              <span className="bg-white/20 px-2 py-0.5 rounded-full text-[11px]">
+        <div className="px-4 py-2 bg-white">
+          <button type="button" onClick={onOpenCart} className="w-full min-h-[54px] px-5 rounded-full bg-forest text-white text-[15px] font-semibold flex items-center justify-between apple-press">
+            <span className="flex items-center gap-2.5">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-[13px]">
                 {cartCount} {cartCount === 1 ? 'item' : 'items'}
               </span>
-              <span>View Order</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <span>GHS {cartSubtotal.toFixed(2)}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </div>
+              View Order
+            </span>
+            <span className="flex items-center gap-1.5">
+              GHS {cartSubtotal.toFixed(2)} <ArrowRight className="w-4 h-4" aria-hidden />
+            </span>
           </button>
         </div>
       )}
 
-      {/* Item Detail Customization Modal */}
-      {selectedProduct && (
-        <ItemDetailModal
-          product={selectedProduct}
-          onClose={() => setSelectedProduct(null)}
+      {filtering && (
+        <FilterSheet
+          start={browse || EVERYTHING}
+          categories={categories}
+          count={(b) => matching(b).length}
+          onClose={() => setFiltering(false)}
+          onApply={(b) => {
+            setBrowse(b);
+            setFiltering(false);
+          }}
         />
       )}
-
-      {/* Location Selector Modal */}
-      {showLocationModal && (
-        <LocationSelectorModal onClose={() => setShowLocationModal(false)} />
-      )}
+      {selectedProduct && <ItemDetailModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />}
+      {showLocationModal && <LocationSelectorModal onClose={() => setShowLocationModal(false)} />}
     </div>
+  );
+};
+
+const Doing: React.FC<{ title: string; name: string; onCancel: () => void }> = ({ title, name, onCancel }) => (
+  <div role="status" className="rounded-[14px] bg-forest text-white px-4 py-3 flex items-center justify-between gap-3">
+    <span className="min-w-0">
+      <span className="block text-[13px] text-white/80">{title}</span>
+      <span className="block text-[15px] font-semibold truncate">{name}</span>
+    </span>
+    <button type="button" onClick={onCancel} className="px-3.5 min-h-[40px] rounded-full bg-white/15 text-[13px] font-semibold shrink-0">
+      Cancel
+    </button>
+  </div>
+);
+
+const Chip: React.FC<{ on: boolean; onClick: () => void; children: React.ReactNode }> = ({ on, onClick, children }) => (
+  <button
+    type="button"
+    aria-pressed={on}
+    onClick={onClick}
+    className={`shrink-0 px-4 min-h-[40px] rounded-full text-[14px] font-medium whitespace-nowrap apple-press ${on ? 'bg-forest text-white' : 'bg-[#F4F4F5] text-black'}`}
+  >
+    {children}
+  </button>
+);
+
+const DishList: React.FC<{
+  browse: Browse;
+  dishes: Product[];
+  categories: string[];
+  filterButton: React.ReactNode;
+  notices: React.ReactNode;
+  menuState: React.ReactNode;
+  onChange: (b: Browse) => void;
+  onBack: () => void;
+  onOpen: (p: Product) => void;
+}> = ({ browse, dishes, categories, filterButton, notices, menuState, onChange, onBack, onOpen }) => {
+  // Keep the chosen category in view when it is far along the row.
+  const chips = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    chips.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [browse.category]);
+  return (
+  <>
+    <header className="shrink-0 px-4 pt-4 pb-3 flex items-center gap-2">
+      <button type="button" onClick={onBack} aria-label="Back to home" className="-ml-2 w-11 h-11 rounded-full flex items-center justify-center apple-press">
+        <ArrowLeft className="w-5 h-5" strokeWidth={2.5} aria-hidden />
+      </button>
+      <h1 className="flex-1 min-w-0 truncate text-[20px] font-semibold text-black">{browse.favourites ? 'Favourites' : browse.category === 'All' ? 'All dishes' : browse.category}</h1>
+      {filterButton}
+    </header>
+    <div ref={chips} role="group" aria-label="Menu categories" className="shrink-0 px-4 pb-3 flex gap-2 overflow-x-auto no-scrollbar">
+      {['All', ...categories].map((c) => (
+        <Chip key={c} on={browse.category === c} onClick={() => onChange({ ...browse, category: c })}>
+          {c}
+        </Chip>
+      ))}
+    </div>
+    <div className="flex-1 scroll-area no-scrollbar px-4 pb-6">
+      <div className="space-y-3">{notices}</div>
+      <ul className="divide-y divide-black/[0.06]">
+        {dishes.map((p, i) => (
+          <DishRow key={p.id} product={p} eager={i < 4} onOpen={() => onOpen(p)} />
+        ))}
+      </ul>
+      {menuState ||
+        (!dishes.length && (
+          <div className="py-14 text-center space-y-3">
+            <p className="text-[15px] font-medium text-black">
+              {browse.favourites ? 'No favourites here yet. Tap the heart on a dish to keep it.' : 'No dishes match these filters.'}
+            </p>
+            <button type="button" onClick={() => onChange(EVERYTHING)} className="px-5 min-h-[44px] rounded-full bg-forest text-white text-[14px] font-semibold apple-press">
+              Show full menu
+            </button>
+          </div>
+        ))}
+    </div>
+  </>
+  );
+};
+
+const PRICES = [20, 30, 40, 50];
+
+const FilterSheet: React.FC<{
+  start: Browse;
+  categories: string[];
+  count: (b: Browse) => number;
+  onClose: () => void;
+  onApply: (b: Browse) => void;
+}> = ({ start, categories, count, onClose, onApply }) => {
+  const [b, setB] = useState(start);
+  const n = count(b);
+  const heading = 'text-[15px] font-semibold text-black mb-2.5';
+  return (
+    <Sheet
+      title="Filter"
+      onClose={onClose}
+      footer={
+        <div className="grid grid-cols-[auto_1fr] gap-2">
+          <Button variant="secondary" className="!px-6" onClick={() => setB(EVERYTHING)}>
+            Clear
+          </Button>
+          <Button onClick={() => onApply(b)}>{n === 1 ? 'Show 1 dish' : `Show ${n} dishes`}</Button>
+        </div>
+      }
+    >
+      <div>
+        <h4 className={heading}>Kind of food</h4>
+        <div className="flex flex-wrap gap-2">
+          {['All', ...categories].map((c) => (
+            <Chip key={c} on={b.category === c} onClick={() => setB({ ...b, category: c })}>
+              {c}
+            </Chip>
+          ))}
+        </div>
+      </div>
+      <div>
+        <h4 className={heading}>Price</h4>
+        <div className="flex flex-wrap gap-2">
+          <Chip on={b.maxPrice === null} onClick={() => setB({ ...b, maxPrice: null })}>
+            Any
+          </Chip>
+          {PRICES.map((p) => (
+            <Chip key={p} on={b.maxPrice === p} onClick={() => setB({ ...b, maxPrice: p })}>
+              Up to GHS {p}
+            </Chip>
+          ))}
+        </div>
+      </div>
+      <div>
+        <h4 className={heading}>Sort by</h4>
+        <div className="flex flex-wrap gap-2">
+          {([['menu', 'Menu order'], ['low', 'Lowest price'], ['high', 'Highest price']] as const).map(([id, label]) => (
+            <Chip key={id} on={b.sort === id} onClick={() => setB({ ...b, sort: id })}>
+              {label}
+            </Chip>
+          ))}
+        </div>
+      </div>
+      <div className="min-h-[48px] flex items-center justify-between gap-3">
+        <span className="text-[15px] font-semibold text-black">Only my favourites</span>
+        <Toggle label="Only my favourites" checked={b.favourites} onChange={(v) => setB({ ...b, favourites: v })} />
+      </div>
+    </Sheet>
   );
 };

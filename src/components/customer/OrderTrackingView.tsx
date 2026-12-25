@@ -83,7 +83,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
         <button
           type="button"
           onClick={onBack}
-          className="w-full bg-black text-white font-bold py-3.5 rounded-[16px] text-sm apple-press"
+          className="w-full bg-forest text-white font-bold py-3.5 rounded-[16px] text-sm apple-press"
         >
           Return to Menu
         </button>
@@ -233,7 +233,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
           <div className="apple-glass px-2 py-0.5 rounded-full text-[9px] font-bold text-black shadow-xs mb-1">
             Kitchen (Osu)
           </div>
-          <div className="w-7 h-7 rounded-full bg-black text-white flex items-center justify-center shadow-md">
+          <div className="w-7 h-7 rounded-full bg-forest text-white flex items-center justify-center shadow-md">
             <ChefHat className="w-3.5 h-3.5" />
           </div>
         </div>
@@ -243,10 +243,10 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
         <div className="absolute z-10 -translate-x-1/2 -translate-y-full" style={{ left: '51.4%', top: '41.7%' }}>
           <div className="flex flex-col items-center animate-bounce">
           <div className="bg-[#34C759] text-black px-2 py-0.5 rounded-full text-[9px] font-extrabold shadow-sm mb-1 flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-forest animate-pulse" />
             <span>{isDemo ? 'Kwame' : riderFirstName}</span>
           </div>
-          <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center shadow-lg border-2 border-[#34C759]">
+          <div className="w-8 h-8 rounded-full bg-forest text-white flex items-center justify-center shadow-lg border-2 border-[#34C759]">
             <Bike className="w-4 h-4 text-[#34C759]" />
           </div>
           </div>
@@ -291,7 +291,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
               type="button"
               onClick={payNow}
               disabled={busy !== null}
-              className="w-full bg-black text-white font-bold py-3 rounded-[12px] text-sm disabled:opacity-50"
+              className="w-full bg-forest text-white font-bold py-3 rounded-[12px] text-sm disabled:opacity-50"
             >
               {busy === 'pay' ? 'Opening checkout…' : 'Pay now'}
             </button>
@@ -313,7 +313,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-sm font-extrabold text-[#0B0B0C]">{activeOrder.driver.name}</h2>
                   {isDemo && (
-                    <span className="text-[11px] font-bold text-[#1F8A3B] bg-[#34C759]/10 px-1.5 py-0.5 rounded-full">
+                    <span className="text-[11px] font-bold text-[#0B7A4B] bg-[#34C759]/10 px-1.5 py-0.5 rounded-full">
                       ★ {activeOrder.driver.rating}
                     </span>
                   )}
@@ -330,7 +330,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
                   type="button"
                   onClick={() => setShowInAppCall(true)}
                   aria-label={`Call ${activeOrder.driver.name}`}
-                  className="w-11 h-11 rounded-full bg-black text-white flex items-center justify-center shadow-xs apple-press"
+                  className="w-11 h-11 rounded-full bg-forest text-white flex items-center justify-center shadow-xs apple-press"
                 >
                   <Phone className="w-4 h-4" aria-hidden />
                 </button>
@@ -338,7 +338,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
                 <a
                   href={`tel:${activeOrder.driver.phone}`}
                   aria-label={`Call ${activeOrder.driver.name}`}
-                  className="w-11 h-11 rounded-full bg-black text-white flex items-center justify-center shadow-xs apple-press"
+                  className="w-11 h-11 rounded-full bg-forest text-white flex items-center justify-center shadow-xs apple-press"
                 >
                   <Phone className="w-4 h-4" aria-hidden />
                 </a>
@@ -349,7 +349,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
 
         {/* Timeline Steps */}
         <div className="apple-glass-card rounded-[22px] p-4 space-y-3">
-          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">
+          <h2 className="text-[15px] font-semibold text-[#0B0B0C]">
             Live Timeline
           </h2>
 
@@ -365,7 +365,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
                   <div
                     aria-hidden
                     className={`absolute left-3 top-6 bottom-[-16px] w-0.5 ${
-                      step.isDone ? 'bg-black' : 'bg-black/[0.08]'
+                      step.isDone ? 'bg-forest' : 'bg-black/[0.08]'
                     }`}
                   />
                 )}
@@ -374,8 +374,8 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
                   aria-hidden
                   className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 z-10 transition-colors ${
                     step.isDone
-                      ? 'bg-black text-white shadow-2xs'
-                      : 'bg-black/[0.06] text-[#8E8E93]'
+                      ? 'bg-forest text-white shadow-2xs'
+                      : 'bg-black/[0.06] text-[#6E6E73]'
                   }`}
                 >
                   {step.isDone ? (
@@ -402,7 +402,7 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
 
         {/* Receipt */}
         <div className="apple-glass-card rounded-[22px] p-4 space-y-2 text-[13px]">
-          <h2 className="text-xs font-extrabold text-[#0B0B0C] uppercase tracking-wider">Receipt</h2>
+          <h2 className="text-[15px] font-semibold text-[#0B0B0C]">Receipt</h2>
           {activeOrder.recipient && (
             <p className="text-[#545454]">
               For <strong className="text-black">{activeOrder.recipient.name}</strong> • the rider calls them
@@ -423,13 +423,13 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({ onBack }) 
             <span className="font-semibold text-black">{activeOrder.deliveryFee === 0 ? 'FREE' : `GHS ${activeOrder.deliveryFee.toFixed(2)}`}</span>
           </div>
           {activeOrder.discount > 0 && (
-            <div className="flex justify-between text-[#1F8A3B] font-semibold">
+            <div className="flex justify-between text-[#0B7A4B] font-semibold">
               <span>Promo{activeOrder.promoCode ? ` (${activeOrder.promoCode})` : ''}</span>
               <span>-GHS {activeOrder.discount.toFixed(2)}</span>
             </div>
           )}
           {!!activeOrder.walletApplied && (
-            <div className="flex justify-between text-[#1F8A3B] font-semibold">
+            <div className="flex justify-between text-[#0B7A4B] font-semibold">
               <span>FreshBite Cash</span>
               <span>-GHS {activeOrder.walletApplied.toFixed(2)}</span>
             </div>

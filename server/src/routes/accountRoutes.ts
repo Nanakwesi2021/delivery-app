@@ -14,9 +14,22 @@ import {
   supportTicketSchema,
   supportMessageSchema,
   supportReplySchema,
-  riderStatusSchema
+  riderStatusSchema,
+  giftCardSchema,
+  giftCodeSchema,
+  groupCartSchema,
+  groupCartJoinSchema,
+  groupCartPicksSchema,
+  groupCartStatusSchema,
+  shoppingListSchema,
+  shoppingListUpdateSchema
 } from '../middleware/validate';
 import * as Account from '../services/AccountService';
+import * as Gifts from '../services/GiftCardService';
+import * as GroupCarts from '../services/GroupCartService';
+import * as Lists from '../services/ShoppingListService';
+import { PROMO_CODES, VOUCHER_TEXT } from '../services/PricingService';
+import { PaymentController } from '../controllers/PaymentController';
 import { SupportService } from '../services/SupportService';
 import { many, run, settleDriver } from '../database/db';
 import { disconnectUser } from '../realtime';
@@ -113,6 +126,55 @@ accountRouter.get('/me/referral', ...customer, handle((req) => Account.getReferr
 accountRouter.post('/me/referral/redeem', ...customer, validate(referralRedeemSchema), handle(async (req) => {
   const result = await Account.redeemReferral(uid(req), req.body.code);
   return { ...result, walletBalance: await Account.walletBalance(uid(req)) };
+}));
+
+// ---- Vouchers ----
+accountRouter.get('/me/vouchers', ...customer, handle((req) =>
+  Promise.all(
+    Object.entries(PROMO_CODES).map(async ([code, promo]) => ({
+      code,
+      ...promo,
+      ...VOUCHER_TEXT[code],
+      used: await Account.hasRedeemed(uid(req), `promo:${code}`)
+    }))
+  )
+));
+
+// ---- Gift cards ----
+accountRouter.get('/me/gift-cards', ...customer, handle((req) => Gifts.listGiftCards(uid(req))));
+accountRouter.post('/me/gift-cards', ...customer, validate(giftCardSchema), PaymentController.buyGiftCard);
+accountRouter.post('/me/gift-cards/redeem', ...customer, validate(giftCodeSchema), handle((req) => Gifts.redeemGiftCard(req.user!, req.body.code)));
+
+// ---- Group checkout ----
+accountRouter.get('/group-carts', ...customer, handle((req) => GroupCarts.listGroupCarts(uid(req))));
+accountRouter.post('/group-carts', ...customer, validate(groupCartSchema), handle((req, res) => {
+  res.status(201);
+  return GroupCarts.createGroupCart(req.user!, req.body.name);
+}));
+accountRouter.post('/group-carts/join', ...customer, validate(groupCartJoinSchema), handle((req) => GroupCarts.joinGroupCart(req.user!, req.body.code)));
+accountRouter.put('/group-carts/:id/picks', ...customer, validate(groupCartPicksSchema), handle((req) =>
+  GroupCarts.setPicks(uid(req), String(req.params.id), req.body.items)
+));
+accountRouter.post('/group-carts/:id/status', ...customer, validate(groupCartStatusSchema), handle((req) =>
+  GroupCarts.setGroupStatus(uid(req), String(req.params.id), req.body.status)
+));
+accountRouter.post('/group-carts/:id/leave', ...customer, handle(async (req) => {
+  await GroupCarts.leaveGroupCart(uid(req), String(req.params.id));
+  return { success: true };
+}));
+
+// ---- Shopping lists ----
+accountRouter.get('/me/lists', ...customer, handle((req) => Lists.listShoppingLists(uid(req))));
+accountRouter.post('/me/lists', ...customer, validate(shoppingListSchema), handle((req, res) => {
+  res.status(201);
+  return Lists.createShoppingList(uid(req), req.body);
+}));
+accountRouter.patch('/me/lists/:id', ...customer, validate(shoppingListUpdateSchema), handle((req) =>
+  Lists.updateShoppingList(uid(req), String(req.params.id), req.body)
+));
+accountRouter.delete('/me/lists/:id', ...customer, handle(async (req) => {
+  await Lists.removeShoppingList(uid(req), String(req.params.id));
+  return { success: true };
 }));
 
 // ---- Help & support (customers) ----

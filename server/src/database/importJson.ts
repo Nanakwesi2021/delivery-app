@@ -98,7 +98,7 @@ export async function importStore(store: Record<string, any>) {
       if (n !== expected) throw new Error(`Import check failed: ${table} has ${n} rows, expected ${expected}`);
       if (expected) counts.push(`${expected} ${table}`);
     }
-    const money: [TableName, string][] = [['orders', 'total'], ['driver_payouts', 'amount_ghs'], ['wallet_transactions', 'amount']];
+    const money: [TableName, string][] = [['orders', 'total'], ['driver_payouts', 'amount_ghs'], ['wallet_transactions', 'amount'], ['gift_cards', 'amount']];
     for (const [table, column] of money) {
       const expected = (store[table] || []).reduce((s: number, r: any) => s + Math.round((Number(r[column]) || 0) * 100), 0);
       const found = (await many(`SELECT coalesce(sum(${column}), 0) AS s FROM ${table}`))[0].s;

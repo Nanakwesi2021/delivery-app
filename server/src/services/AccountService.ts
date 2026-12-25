@@ -44,6 +44,10 @@ export interface Preferences {
   orderUpdates: boolean;
   simpleMode: boolean;
   privacyCheckupAt: string | null;
+  /** Which drawn picture they chose. */
+  avatar: string;
+  /** Dishes they hearted. */
+  favorites: string[];
 }
 
 const DEFAULT_PREFS: Preferences = {
@@ -53,7 +57,9 @@ const DEFAULT_PREFS: Preferences = {
   marketingOptIn: false,
   orderUpdates: true,
   simpleMode: false,
-  privacyCheckupAt: null
+  privacyCheckupAt: null,
+  avatar: 'burger',
+  favorites: []
 };
 
 export interface SavedPlace {
@@ -128,7 +134,7 @@ export async function setDefaultPlace(userId: string, address: string, location:
 // Wallet (FreshBite Cash)
 // ---------------------------------------------------------------------------
 
-export type WalletTxType = 'referral_welcome' | 'referral_reward' | 'order_payment' | 'order_refund' | 'adjustment';
+export type WalletTxType = 'referral_welcome' | 'referral_reward' | 'order_payment' | 'order_refund' | 'gift_card' | 'adjustment';
 
 export async function walletBalance(userId: string): Promise<number> {
   return (await one('SELECT coalesce(sum(amount), 0) AS balance FROM wallet_transactions WHERE user_id = $1', [userId])).balance;
@@ -543,15 +549,29 @@ export async function getAccountOverview(userId: string, name: string) {
     unreadCount: await unreadCount(userId),
     referral: await getReferralSummary(userId, name),
     peopleCount: counts.people,
-    groupCount: counts.groups
+    groupCount: counts.groups,
+    rating: await customerRating(userId)
   };
+}
+
+/** With fewer ratings than this, the customer could work out which rider gave which. */
+const MIN_RATINGS = 3;
+
+/** What riders gave this customer: the average only, never who gave what. */
+export async function customerRating(userId: string): Promise<{ average: number; count: number } | null> {
+  const r = await one('SELECT count(customer_rating) AS n, round(avg(customer_rating), 1) AS average FROM orders WHERE customer_id = $1', [userId]);
+  return r.n >= MIN_RATINGS ? { average: Number(r.average), count: r.n } : null;
 }
 
 /** Removes everything personal kept in the account tables. */
 export function deleteAccountData(userId: string) {
   return tx(async () => {
-    for (const table of ['contacts', 'saved_groups', 'notifications', 'wallet_transactions', 'support_tickets']) {
+    for (const table of ['contacts', 'saved_groups', 'notifications', 'wallet_transactions', 'support_tickets', 'shopping_lists', 'group_cart_members']) {
       await run(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
     }
+    await run('DELETE FROM group_carts WHERE host_id = $1', [userId]);
+    // A paid gift card belongs to whoever holds the code, so it stays usable without the buyer's details.
+    await run(`UPDATE gift_cards SET buyer_id = 'deleted', buyer_name = NULL, recipient_name = NULL, message = NULL WHERE buyer_id = $1`, [userId]);
+    await run(`UPDATE gift_cards SET redeemed_by = 'deleted' WHERE redeemed_by = $1`, [userId]);
   });
 }

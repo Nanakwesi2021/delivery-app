@@ -94,8 +94,8 @@ export const AdminFleetMap: React.FC = () => {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h3 className="text-xs font-black text-black uppercase tracking-wider">Live fleet map</h3>
-        <div className="flex items-center gap-3 text-[11px] font-semibold text-[#545454]">
+        <h3 className="text-[13px] font-semibold text-black">Live fleet map</h3>
+        <div className="flex items-center gap-3 text-[13px] font-semibold text-[#545454]">
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-[#06C167]" aria-hidden /> {drivers.length} online
           </span>
@@ -108,7 +108,7 @@ export const AdminFleetMap: React.FC = () => {
       </div>
 
       <LiveMap
-        className="h-80 w-full rounded-[12px] border border-[#F0F0F0]"
+        className="h-80 w-full rounded-[16px] border border-[#ECECEE]"
         ariaLabel={`Live map of ${located.length} riders and ${openDrops.length} open drop-offs`}
         markers={markers}
         initialCenter={kitchen}
@@ -116,14 +116,14 @@ export const AdminFleetMap: React.FC = () => {
         fitKey={fitKey}
       >
         {loadError && (
-          <div role="alert" className="absolute z-[600] top-3 left-3 bg-white rounded-full px-3 py-1 text-[11px] font-bold text-[#B91C1C] shadow">
+          <div role="alert" className="absolute z-[600] top-3 left-3 bg-white rounded-full px-3 py-1 text-[13px] font-bold text-[#B91C1C] shadow">
             Couldn’t load riders. Retrying…
           </div>
         )}
       </LiveMap>
 
       {drivers.length > 0 && (
-        <ul className="divide-y divide-[#F0F0F0] text-xs" aria-label="Online riders">
+        <ul className="divide-y divide-[#F0F0F0] text-[13px]" aria-label="Online riders">
           {drivers.map((d) => {
             const age = d.locationUpdatedAt ? now - d.locationUpdatedAt : null;
             const gps =
@@ -131,11 +131,11 @@ export const AdminFleetMap: React.FC = () => {
             return (
               <li key={d.id} className="flex items-center justify-between py-2 gap-2">
                 <span className="font-bold text-black truncate">
-                  {d.name} <span className="font-medium text-[#ABABAB]">{d.vehiclePlate}</span>
+                  {d.name} <span className="font-medium text-[#6E6E73]">{d.vehiclePlate}</span>
                 </span>
                 <span className="text-[#545454] shrink-0">
                   {d.activeOrder ? `#${d.activeOrder.orderNumber} · ${STATUS_TEXT[d.activeOrder.status] || d.activeOrder.status}` : 'Available'}
-                  <span className={`ml-2 font-semibold ${age !== null && age < STALE_AFTER_MS ? 'text-[#06C167]' : 'text-[#B45309]'}`}>{gps}</span>
+                  <span className={`ml-2 font-semibold ${age !== null && age < STALE_AFTER_MS ? 'text-[#0B7A4B]' : 'text-[#B45309]'}`}>{gps}</span>
                 </span>
               </li>
             );
