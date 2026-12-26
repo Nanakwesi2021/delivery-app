@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { connect, disconnect, one, tx } from '../database/engine';
+import { connect, disconnect, one, snapshot, tx } from '../database/engine';
 
 /** A stand-in Postgres that knows one thing: only one transaction at a time gets the write lock. */
 let holder: object | null = null;
@@ -49,4 +49,14 @@ it('a queue of writes leaves database connections free for reads', async () => {
   expect(await Promise.race([read, new Promise((r) => setTimeout(() => r('stuck behind the writes'), 500))])).toBe('answered');
   release();
   await Promise.all([slow, ...queue]);
+});
+
+it('a backup being taken does not hold up orders', async () => {
+  let finish!: () => void;
+  const backup = snapshot(() => new Promise<void>((r) => (finish = r)));
+  await new Promise((r) => setTimeout(r, 20));
+  const order = tx(() => one('SELECT 1')).then(() => 'placed');
+  expect(await Promise.race([order, new Promise((r) => setTimeout(() => r('waiting for the backup'), 500))])).toBe('placed');
+  finish();
+  await backup;
 });

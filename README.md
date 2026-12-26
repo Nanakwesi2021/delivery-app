@@ -131,9 +131,10 @@ MIT License © 2026 FreshBite Ghana.
 
 **Database (Postgres 14 or newer)**
 - Add a Postgres database next to the API (on Railway: New > Database > PostgreSQL) and turn on its automatic backups.
+- Set up our own backups as well, at another company: `npm run setup-backups`, and see [docs/DISASTER_RECOVERY.md](docs/DISASTER_RECOVERY.md). Admin › Settings shows whether they work.
 - Give the API its address as `DATABASE_URL`. Tables are created and updated by the API itself when it starts.
 - Moving from the old JSON file: before the first start, set `DATA_DIR` to the folder holding `freshbite.json`. It is copied into the empty database, checked, and left as it was.
-- Restoring a file downloaded from Admin › Settings: point `DATABASE_URL` at an empty database, run `npm run import-json -- file.json`, start the API, then set staff passwords again (they are not in the file).
+- Restoring: `npm run restore -- latest` (see the recovery plan). A file downloaded from Admin › Settings also works, with `npm run import-json -- file.json`, but holds no staff passwords.
 
 **API (`server/`, e.g. Railway)**
 - Start with one copy. To run more, see **Scaling** below: it needs `REDIS_URL`.

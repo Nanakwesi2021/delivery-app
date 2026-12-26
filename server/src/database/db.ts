@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { connect, engineKind, execScript, many, one, run, tx } from './engine';
+import { connect, engineKind, execScript, many, one, run, snapshot, tx } from './engine';
 import { importStore, readJsonStore } from './importJson';
 import { MIGRATIONS, TABLES, TableName } from './schema';
 import { seedInitialData } from './seed';
@@ -187,12 +187,15 @@ export async function storageStatus() {
   }
 }
 
-/** Everything except password hashes, for an off-site copy. `npm run import-json` reads it back. */
-export async function exportStore() {
-  return tx(async () => {
+/**
+ * Everything, for a copy outside the database. Password hashes only with `secrets`, which is
+ * for encrypted backups. Read back by importStore.
+ */
+export async function exportStore({ secrets = false } = {}) {
+  return snapshot(async () => {
     const out: Record<string, unknown> = {};
     for (const t of TABLES) out[t] = await many(`SELECT * FROM ${t}`);
-    out.users = (out.users as any[]).map(({ password_hash: _omit, ...u }) => u);
+    if (!secrets) out.users = (out.users as any[]).map(({ password_hash: _omit, ...u }) => u);
     out.settings = Object.fromEntries((await many('SELECT key, value FROM settings')).map((s) => [s.key, s.value]));
     return out;
   });

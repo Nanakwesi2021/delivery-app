@@ -142,6 +142,10 @@ export const LegalScreen: React.FC<ScreenProps> = ({ onBack }) => {
                 We use the pin you set for each address. Your phone's GPS is used only when you tap “Use my location”. Riders' locations are shared with you only during
                 your delivery.
               </Block>
+              <Block title="How long we keep it">
+                Inbox messages for 12 months. Orders and payments for as long as tax and accounting rules ask. SMS codes and sign-in checks for up to 48 hours. When you delete
+                your account your details go straight away, and encrypted backups that still hold them are gone within about a month.
+              </Block>
               <Block title="Your rights">
                 Download a copy of your data or delete your account any time in Profile › Manage account. To correct something or ask a question, contact{' '}
                 {contact}.

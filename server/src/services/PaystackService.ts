@@ -110,6 +110,23 @@ export class PaystackService {
     if (!res.ok || !data?.status) throw new Error(data?.message || 'Paystack did not accept the refund.');
   }
 
+  /** Every charge that went through since then, oldest pages included. */
+  static async successfulSince(since: Date): Promise<{ reference: string; amount: number; at: string; email: string; what: string }[]> {
+    if (!secretKey()) throw new Error('Paystack is not configured.');
+    const all: { reference: string; amount: number; at: string; email: string; what: string }[] = [];
+    for (let page = 1; ; page++) {
+      const q = new URLSearchParams({ status: 'success', from: since.toISOString(), perPage: '100', page: String(page) });
+      const res = await fetch(`${PAYSTACK_BASE_URL}/transaction?${q}`, { headers: this.headers(), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!res.ok) throw new Error(`Paystack answered ${res.status}.`);
+      const { data = [], meta } = (await res.json()) as any;
+      for (const t of data) {
+        const m = typeof t.metadata === 'object' && t.metadata ? t.metadata : {};
+        all.push({ reference: t.reference, amount: t.amount / 100, at: t.paid_at || t.created_at, email: t.customer?.email || '', what: m.orderNumber || (m.giftCardId ? 'gift card' : 'unknown') });
+      }
+      if (!data.length || page >= (meta?.pageCount ?? page)) return all;
+    }
+  }
+
   static async verifyTransaction(reference: string): Promise<PaystackVerifyResponse> {
     if (this.isMockMode()) {
       const mock = mockPayments.get(reference);

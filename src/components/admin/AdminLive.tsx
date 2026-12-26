@@ -25,6 +25,14 @@ const Stat: React.FC<{ label: string; value: string; note?: string; colour: stri
   </div>
 );
 
+function backupText(b: AdminSettings['backup']): string {
+  const last = b.lastGoodAt ? `Last good one: ${new Date(b.lastGoodAt).toLocaleString('en-GH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'None yet';
+  if (b.state === 'off') return 'Not set up. If the database is lost, everything is lost.';
+  if (b.state === 'waiting') return 'Set up. The first one is on its way.';
+  if (b.state === 'failing') return `Failing. ${last}.${b.error ? ` ${b.error}` : ''}`;
+  return `Every ${b.everyHours} hours. ${last}.`;
+}
+
 export const LiveAnalytics: React.FC = () => {
   const [data, setData] = useState<AdminAnalytics | null>(null);
   const [error, setError] = useState('');
@@ -234,11 +242,12 @@ export const LiveSettings: React.FC = () => {
                 text={data.storage.ok ? `${data.storage.engine === 'postgres' ? 'Postgres' : 'Built-in, for development'}, ${data.storage.sizeMb} MB` : 'Not answering. Check the server now.'}
                 ok={data.storage.ok && data.storage.engine === 'postgres'}
               />
+              <StatusRow label="Backups" text={backupText(data.backup)} ok={data.backup.state === 'ok'} />
             </dl>
             <p className="text-[13px] text-[#545454] mt-2 break-all">Paystack webhook address: {API_BASE}/payments/webhook</p>
           </div>
           <div className={`${cardCls} flex items-center justify-between gap-4 flex-wrap`}>
-            <p className="text-[13px] text-[#545454] max-w-md">Download all accounts and orders, without passwords. The file holds customers' personal details, so keep it somewhere private.</p>
+            <p className="text-[13px] text-[#545454] max-w-md">Download all accounts and orders, without passwords. For your own use: automatic backups are above. The file holds customers' personal details, so keep it somewhere private.</p>
             <button type="button" onClick={download} disabled={busy} className="px-3.5 py-2 rounded-[12px] border border-[#E0E0E0] text-[13px] font-bold flex items-center gap-1.5 disabled:opacity-40">
               <Download className="w-3.5 h-3.5" aria-hidden /> Download backup
             </button>

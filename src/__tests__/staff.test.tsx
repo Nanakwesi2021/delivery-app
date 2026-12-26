@@ -124,4 +124,15 @@ describe('admin', () => {
     await user.click((await screen.findAllByRole('button', { name: 'Analytics' }))[0]);
     expect(await screen.findByText('GHS 8200.00')).toBeInTheDocument();
   });
+  it.each([
+    [{ state: 'off', lastGoodAt: null, everyHours: 0, error: null }, /everything is lost/],
+    [{ state: 'failing', lastGoodAt: null, everyHours: 6, error: 'Backup storage answered 403' }, /Failing.*403/],
+    [{ state: 'ok', lastGoodAt: '2026-12-26T10:00:00Z', everyHours: 6, error: null }, /Every 6 hours. Last good one: 26 Dec 2026/]
+  ])('says how backups are doing: %o', async (backup, text) => {
+    const { user } = await signIn('admin', {
+      'GET /admin/settings': { deliveryFeeGhs: 10, maxDeliveryKm: 12, payments: 'test', sms: 'log', storage: { ok: true, engine: 'postgres', sizeMb: 12, responseMs: 3 }, backup }
+    });
+    await user.click((await screen.findAllByRole('button', { name: 'Settings' }))[0]);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
 });

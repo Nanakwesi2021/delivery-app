@@ -269,6 +269,23 @@ export async function tx<T>(work: () => Promise<T>): Promise<T> {
   return out;
 }
 
+/**
+ * Reads everything as it was at one moment, for backups. Does not take the write lock, so
+ * orders carry on while it runs.
+ */
+export async function snapshot<T>(work: () => Promise<T>): Promise<T> {
+  if (!engine) throw new Error('The database is not open yet.');
+  return engine.transaction(async (c) => {
+    await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+    const context: TxContext = { conn: c, done: false, depth: 0, after: [] };
+    try {
+      return await current.run(context, work);
+    } finally {
+      context.done = true;
+    }
+  });
+}
+
 /** Runs once the change is safely saved (straight away outside a transaction). Used for live updates. */
 export function afterCommit(fn: () => void) {
   const t = activeTx();

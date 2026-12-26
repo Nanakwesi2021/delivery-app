@@ -13,6 +13,7 @@ import { OtpService } from '../services/OtpService';
 import { OrderService } from '../services/OrderService';
 import { PaystackService } from '../services/PaystackService';
 import { getDeliveryFee, PROMO_CODES } from '../services/PricingService';
+import { backupHealth } from '../backup/backup';
 import { emit, isDraining } from '../realtime';
 import { cached, forget } from '../shared';
 import { KITCHEN, MAX_DELIVERY_KM } from '../services/GeoService';
@@ -130,7 +131,8 @@ const adminSettings = async () => ({
   maxDeliveryKm: MAX_DELIVERY_KM,
   payments: PaystackService.isMockMode() ? 'mock' : !PaystackService.isConfigured() ? 'off' : (process.env.PAYSTACK_SECRET_KEY || '').startsWith('sk_live_') ? 'live' : 'test',
   sms: process.env.ARKESEL_API_KEY ? 'on' : OtpService.isDevMode() ? 'log' : 'off',
-  storage: await storageStatus()
+  storage: await storageStatus(),
+  backup: await backupHealth()
 });
 
 apiRouter.get('/admin/settings', requireAuth, requireRole('admin'), wrap(async (_req, res) => {

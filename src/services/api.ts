@@ -277,6 +277,7 @@ export interface AdminSettings {
   payments: 'live' | 'test' | 'mock' | 'off';
   sms: 'on' | 'log' | 'off';
   storage: { ok: boolean; engine: 'postgres' | 'embedded' | null; sizeMb: number; responseMs: number };
+  backup: { state: 'off' | 'waiting' | 'ok' | 'failing'; lastGoodAt: string | null; everyHours: number; error: string | null };
 }
 
 export interface RiderStatus {

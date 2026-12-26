@@ -78,6 +78,10 @@ Thumbs.db
 # Backend runtime data (customer accounts, orders) never goes in git
 server/data/
 
+# Backups and their keys never go in git
+*.fbb
+.env.backup
+
 # Playwright
 test-results/
 playwright-report/

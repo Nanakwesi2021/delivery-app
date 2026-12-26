@@ -12,10 +12,17 @@
     "test:watch": "vitest",
     "set-password": "NODE_ENV=${NODE_ENV:-development} node -r ts-node/register/transpile-only src/scripts/setPassword.ts",
     "import-json": "NODE_ENV=${NODE_ENV:-development} node -r ts-node/register/transpile-only src/scripts/importJson.ts",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "setup-backups": "node -r ts-node/register/transpile-only src/scripts/setupBackups.ts",
+    "backup": "NODE_ENV=${NODE_ENV:-development} node -r ts-node/register/transpile-only src/scripts/recovery.ts backup",
+    "backups": "NODE_ENV=${NODE_ENV:-development} node -r ts-node/register/transpile-only src/scripts/recovery.ts list",
+    "restore": "NODE_ENV=${NODE_ENV:-development} node -r ts-node/register/transpile-only src/scripts/recovery.ts restore",
+    "restore-drill": "NODE_ENV=${NODE_ENV:-development} node -r ts-node/register/transpile-only src/scripts/recovery.ts drill",
+    "find-payments": "NODE_ENV=${NODE_ENV:-development} node -r ts-node/register/transpile-only src/scripts/recovery.ts payments"
   },
   "dependencies": {
     "@socket.io/redis-adapter": "^8.3.0",
+    "aws4fetch": "^1.0.20",
     "bcryptjs": "^2.4.3",
     "compression": "^1.8.2",
     "cors": "^2.8.5",

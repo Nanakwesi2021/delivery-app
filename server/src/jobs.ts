@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import { backupEveryHours, copyErasures, runBackup } from './backup/backup';
+import { backupStore } from './backup/store';
 import { many, one, run } from './database/db';
 import { markRidersSeen } from './realtime';
 import { DispatchService } from './services/DispatchService';
@@ -33,6 +35,27 @@ export async function cleanUp() {
   await run(`DELETE FROM job_leases WHERE until < now() - interval '1 day'`);
 }
 
+const RETRY_MINUTES = 10;
+/** One backup. If it fails, some server tries again in ten minutes, not at the next full turn. */
+export async function backUp() {
+  try {
+    await runBackup();
+  } catch {
+    // Already logged and shown in Admin > Settings.
+    await run(`UPDATE job_leases SET until = now() + $1::int * interval '1 minute' WHERE name = 'backup'`, [RETRY_MINUTES]).catch(() => undefined);
+  }
+}
+
+/**
+ * How long things are kept. Orders and money stay: the tax rules ask for years of records.
+ * The privacy notice (LegalScreen) says the same; change both together.
+ */
+export async function applyRetention() {
+  await run(`DELETE FROM notifications WHERE created_at < now() - interval '12 months'`);
+  await run(`DELETE FROM driver_offers WHERE created_at < now() - interval '90 days'`);
+  await run(`DELETE FROM group_carts WHERE created_at < now() - interval '90 days'`);
+}
+
 async function step(name: string, work: () => Promise<unknown>) {
   try {
     await work();
@@ -58,11 +81,19 @@ export async function round(everyServer: () => Promise<unknown>) {
     if (!(await claim('timers'))) return;
     await step('dispatch', () => DispatchService.sweep());
     await step('unpaid orders', () => OrderService.expireUnpaid());
-    if (await claim('clean-up', 3600, { once: true })) await step('clean-up', cleanUp);
+    if (await claim('clean-up', 3600, { once: true })) {
+      await step('clean-up', cleanUp);
+      await step('retention', applyRetention);
+    }
+    if (backupStore()) {
+      await step('deleted accounts', copyErasures);
+      if (await claim('backup', backupEveryHours() * 3600, { once: true })) void backUp(); // not waited for: rider offers must not hang on an upload
+    }
   });
 }
 
 export function startJobs(everyServer: () => Promise<unknown>) {
+  if (process.env.NODE_ENV === 'production' && !backupStore()) console.error('[Backup] NOT SET UP. If the database is lost, everything is lost. See docs/DISASTER_RECOVERY.md.');
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
   let working: Promise<void>;

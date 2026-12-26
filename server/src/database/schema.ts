@@ -342,6 +342,19 @@ ALTER TABLE driver_profiles ADD COLUMN seen_at timestamptz;
 
 CREATE INDEX group_carts_order ON group_carts (order_number) WHERE order_number IS NOT NULL;
 `
+  },
+  {
+    id: 4,
+    name: 'deleted accounts stay deleted after a restore',
+    sql: `
+-- Ids only. "copied": also noted beside the backups, outside this database.
+CREATE TABLE erasures (
+  user_id text PRIMARY KEY,
+  role text NOT NULL,
+  copied boolean NOT NULL DEFAULT false,
+  at timestamptz NOT NULL DEFAULT now()
+);
+`
   }
 ];
 
@@ -365,6 +378,12 @@ export const TABLES = [
   'gift_cards',
   'group_carts',
   'group_cart_members',
-  'shopping_lists'
+  'shopping_lists',
+  'erasures'
 ] as const;
+
+/** Not backed up: worthless after minutes, or rebuilt at once. A new table must be in one of the two lists. */
+export const TRANSIENT_TABLES = ['otp_codes', 'otp_events', 'login_failures', 'job_leases', 'schema_migrations', 'settings'];
+// (settings are backed up, in a section of their own)
+
 export type TableName = (typeof TABLES)[number];
