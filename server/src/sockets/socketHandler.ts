@@ -2,7 +2,7 @@ import { Server, Socket } from 'socket.io';
 import { AuthService } from '../services/AuthService';
 import { OrderError, OrderService } from '../services/OrderService';
 import { DispatchService } from '../services/DispatchService';
-import { userRoom } from '../realtime';
+import { markRiderGone, markRidersSeen, userRoom } from '../realtime';
 
 interface AuthenticatedSocket extends Socket {
   data: {
@@ -51,6 +51,11 @@ export function setupSocketHandlers(io: Server) {
     if (ownRoom) socket.join(ownRoom);
     socket.join(userRoom(user.id));
     let lastPing = 0;
+    if (user.role === 'driver') {
+      const failed = (err: any) => console.error('[Sockets] Could not note a rider:', err?.message);
+      markRidersSeen([user.id]).catch(failed);
+      socket.on('disconnect', () => markRiderGone(user.id).catch(failed));
+    }
 
     socket.on('JOIN_ROOM', (roomName: unknown) => {
       if (typeof roomName !== 'string') return;

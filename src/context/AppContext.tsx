@@ -989,8 +989,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     document.addEventListener('visibilitychange', onVisible);
 
+    // Some networks block live connections. Ask now and then, so nobody waits on an old screen.
+    // The kitchen asks even when connected: a missed ticket is a hungry customer.
+    let rounds = 0;
+    const fallback = setInterval(() => {
+      rounds += 1;
+      if (document.visibilityState !== 'visible') return;
+      if (!socket?.connected || (session.role === 'kitchen' && rounds % 2 === 0)) refreshOrders();
+    }, 30_000);
+
     return () => {
       disposed = true;
+      clearInterval(fallback);
       document.removeEventListener('visibilitychange', onVisible);
       socket?.disconnect();
     };

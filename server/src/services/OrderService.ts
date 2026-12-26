@@ -300,7 +300,7 @@ export class OrderService {
   /** Orders the given user is allowed to see, newest first. Staff get everything open plus recent history. */
   static async getOrdersFor(actor: Actor) {
     if (actor.role === 'customer') {
-      return this.format(await many('SELECT * FROM orders WHERE customer_id = $1 ORDER BY created_at DESC', [actor.id]));
+      return this.format(await many('SELECT * FROM orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 100', [actor.id]));
     }
     const closed = `status IN ('delivered', 'cancelled')`;
     const open = `status NOT IN ('delivered', 'cancelled')`;

@@ -211,6 +211,17 @@ export const execScript = (sql: string) => conn().exec(sql);
 
 const WRITE_LOCK = 7274001;
 
+let last: Promise<unknown> = Promise.resolve();
+/**
+ * Transactions queue here before they take a connection. Waiting for the lock while holding
+ * one would use up the pool, and then nobody could even read the menu.
+ */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const mine = last.then(work, work);
+  last = mine.catch(() => undefined);
+  return mine;
+}
+
 /**
  * Everything inside happens completely or not at all.
  *
@@ -239,7 +250,7 @@ export async function tx<T>(work: () => Promise<T>): Promise<T> {
   }
   if (!engine) throw new Error('The database is not open yet.');
   const after: (() => void)[] = [];
-  const out = await engine.transaction(async (c) => {
+  const out = await inTurn(() => engine!.transaction(async (c) => {
     const context: TxContext = { conn: c, done: false, depth: 0, after };
     await c.query('SELECT pg_advisory_xact_lock($1)', [WRITE_LOCK]);
     try {
@@ -247,7 +258,7 @@ export async function tx<T>(work: () => Promise<T>): Promise<T> {
     } finally {
       context.done = true;
     }
-  });
+  }));
   for (const fn of after) {
     try {
       fn();

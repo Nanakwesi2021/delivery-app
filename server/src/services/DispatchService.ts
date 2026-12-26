@@ -17,7 +17,7 @@ const freshPosition = (d: any): LatLng | null =>
 const isLive = (offer: any) => offer.status === 'pending' && new Date(offer.expires_at).getTime() > Date.now();
 
 const ONLINE_RIDERS = `
-  SELECT u.id, u.name, u.phone, u.status, dp.current_lat, dp.current_lng, dp.location_updated_at, dp.vehicle_type, dp.vehicle_plate
+  SELECT u.id, u.name, u.phone, u.status, dp.current_lat, dp.current_lng, dp.location_updated_at, dp.seen_at, dp.vehicle_type, dp.vehicle_plate
   FROM users u JOIN driver_profiles dp ON u.id = dp.user_id
   WHERE u.role = 'driver' AND dp.is_online`;
 const offerRow = (id: string) => one('SELECT * FROM driver_offers WHERE id = $1', [id]);
@@ -72,7 +72,7 @@ export class DispatchService {
     const declined = new Set(previous.filter((o) => o.status === 'declined').map((o) => o.driver_id));
 
     // An offer lasts 45 seconds: skip riders whose app is closed.
-    const drivers = (await many(ONLINE_RIDERS)).filter((d) => d.status === 'active' && !declined.has(d.id) && isConnected(d.id));
+    const drivers = (await many(ONLINE_RIDERS)).filter((d) => d.status === 'active' && !declined.has(d.id) && isConnected(d));
     if (drivers.length === 0) return;
 
     // Prefer riders offered this order the fewest times, then the one closest to the kitchen
@@ -145,7 +145,7 @@ export class DispatchService {
     return {
       kitchen: KITCHEN,
       // "Online" but with the app closed is not available, unless they are carrying an order.
-      drivers: drivers.filter((d) => isConnected(d.id) || orders.some((o) => o.driver_id === d.id)).map((d) => {
+      drivers: drivers.filter((d) => isConnected(d) || orders.some((o) => o.driver_id === d.id)).map((d) => {
         const job = orders.find((o) => o.driver_id === d.id);
         const pos = freshPosition(d);
         return {

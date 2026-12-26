@@ -3,17 +3,15 @@
  * the apps do. Only Paystack is a mock.
  */
 import crypto from 'crypto';
-import express from 'express';
 import inject from 'light-my-request';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initDatabase, patchDriverProfile, patchUser, setSetting } from '../database/db';
-import { apiRouter } from '../routes/apiRoutes';
+import { createApp } from '../app';
+import { setDraining } from '../realtime';
 import { AuthService } from '../services/AuthService';
 import { PaystackService } from '../services/PaystackService';
 
-const app = express();
-app.use(express.json({ verify: (req, _res, buf) => ((req as any).rawBody = buf) }));
-app.use('/api', apiRouter);
+const app = createApp(['http://localhost:5180']);
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 async function call(method: Method, url: string, token?: string, payload?: unknown, headers: Record<string, string> = {}) {
@@ -195,5 +193,48 @@ describe('lists, favourites and picture', () => {
     expect((await call('PATCH', '/me/preferences', c.token, { favorites: ['prod-1'], avatar: 'pepper' })).status).toBe(200);
     expect((await call('GET', '/me/account', c.token)).body.preferences).toMatchObject({ favorites: ['prod-1'], avatar: 'pepper' });
     expect((await call('PATCH', '/me/preferences', c.token, { avatar: '<script>' })).status).toBe(400);
+  });
+});
+
+describe('behind a load balancer and a CDN', () => {
+  const raw = (url: string, headers: Record<string, string> = {}) => inject(app as any, { method: 'GET', url: `/api${url}`, headers });
+
+  it('lets a CDN keep public answers for a moment and personal ones never', async () => {
+    const c = await customer('Private Person');
+    for (const url of ['/menu', '/config']) expect((await raw(url)).headers['cache-control']).toContain('s-maxage=10');
+    for (const url of ['/me/account', '/orders', '/auth/me']) expect((await raw(url, { authorization: `Bearer ${c.token}` })).headers['cache-control']).toBe('no-store');
+    expect((await raw('/orders')).headers['cache-control']).toBe('no-store');
+  });
+
+  it('answers "not changed" in place of the whole menu, and shrinks what it does send', async () => {
+    const first = await raw('/menu', { 'accept-encoding': 'gzip' });
+    expect(first.headers['content-encoding']).toBe('gzip');
+    const again = await raw('/menu', { 'if-none-match': String(first.headers.etag) });
+    expect(again.statusCode).toBe(304);
+    expect(again.rawPayload).toHaveLength(0);
+  });
+
+  it('shows a change straight away', async () => {
+    const on = async () => (await call('GET', '/menu')).body.find((p: any) => p.id === 'prod-2').isAvailable;
+    const before = await on();
+    await call('POST', '/menu/prod-2/toggle', staff.kitchen);
+    expect(await on()).toBe(!before);
+    await call('POST', '/menu/prod-2/toggle', staff.kitchen);
+  });
+
+  it('counts visitors by their own address, not one they make up', async () => {
+    const left = async (forwarded: string) => Number((await raw('/config', { 'x-forwarded-for': forwarded })).headers['ratelimit-remaining']);
+    const a = await left('10.0.0.1');
+    expect(await left('10.0.0.1')).toBe(a - 1);
+    expect(await left('6.6.6.6, 10.0.0.1')).toBe(a - 2); // the part a visitor adds is ignored
+    expect(await left('10.0.0.2')).toBe(a);
+  });
+
+  it('asks for no more visitors while it is stopping', async () => {
+    expect((await call('GET', '/health')).status).toBe(200);
+    setDraining(true);
+    expect(await call('GET', '/health')).toMatchObject({ status: 503, body: { status: 'stopping' } });
+    expect((await call('GET', '/menu')).status).toBe(200); // still finishes what arrives
+    setDraining(false);
   });
 });

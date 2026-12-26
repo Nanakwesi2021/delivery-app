@@ -140,8 +140,9 @@ export async function walletBalance(userId: string): Promise<number> {
   return (await one('SELECT coalesce(sum(amount), 0) AS balance FROM wallet_transactions WHERE user_id = $1', [userId])).balance;
 }
 
-export async function walletTransactions(userId: string) {
-  return (await many('SELECT * FROM wallet_transactions WHERE user_id = $1 ORDER BY created_at DESC', [userId])).map((t) => ({
+/** Newest first. The app shows the last 200; the my-data download has them all. */
+export async function walletTransactions(userId: string, limit: number | null = null) {
+  return (await many('SELECT * FROM wallet_transactions WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2::int', [userId, limit])).map((t) => ({
     id: t.id,
     amount: t.amount,
     type: t.type,

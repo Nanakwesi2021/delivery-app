@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { AuthController } from '../controllers/AuthController';
 import { OrderController } from '../controllers/OrderController';
-import { MenuController } from '../controllers/MenuController';
+import { MenuController, PUBLIC_CACHE } from '../controllers/MenuController';
 import { DriverController } from '../controllers/DriverController';
 import { PaymentController } from '../controllers/PaymentController';
 import { PrivacyController } from '../controllers/PrivacyController';
@@ -13,7 +13,8 @@ import { OtpService } from '../services/OtpService';
 import { OrderService } from '../services/OrderService';
 import { PaystackService } from '../services/PaystackService';
 import { getDeliveryFee, PROMO_CODES } from '../services/PricingService';
-import { emit } from '../realtime';
+import { emit, isDraining } from '../realtime';
+import { cached, forget } from '../shared';
 import { KITCHEN, MAX_DELIVERY_KM } from '../services/GeoService';
 import { DispatchService } from '../services/DispatchService';
 import { accountRouter } from './accountRoutes';
@@ -25,8 +26,8 @@ export const apiRouter = Router();
 // Health Check (public)
 apiRouter.get('/health', wrap(async (_req, res) => {
   const storage = await storageStatus();
-  res.status(storage.ok ? 200 : 503).json({
-    status: storage.ok ? 'ok' : 'storage_failing',
+  res.status(storage.ok && !isDraining() ? 200 : 503).json({
+    status: isDraining() ? 'stopping' : storage.ok ? 'ok' : 'storage_failing',
     service: 'FreshBite Logistics API',
     timestamp: new Date().toISOString()
   });
@@ -34,7 +35,8 @@ apiRouter.get('/health', wrap(async (_req, res) => {
 
 // Public storefront config: what the customer app needs before sign-in.
 apiRouter.get('/config', wrap(async (_req, res) => {
-  res.json({
+  res.set('Cache-Control', PUBLIC_CACHE);
+  res.json(await cached('config', 30, async () => ({
     kitchenOpen: await OrderService.isKitchenOpen(),
     deliveryFeeGhs: await getDeliveryFee(),
     onlinePayments: PaystackService.isConfigured(),
@@ -44,7 +46,7 @@ apiRouter.get('/config', wrap(async (_req, res) => {
     maxDeliveryKm: MAX_DELIVERY_KM,
     support: supportContacts(),
     referral: referralAmounts()
-  });
+  })));
 }));
 
 // Customer account features (wallet, inbox, people, groups, business, referrals, help)
@@ -53,6 +55,7 @@ apiRouter.use(accountRouter);
 // Kitchen open/closed switch
 apiRouter.post('/kitchen/status', requireAuth, requireRole('kitchen', 'admin'), validate(kitchenStatusSchema), wrap(async (req, res) => {
   await setSetting('kitchen_open', req.body.isOpen);
+  forget('config');
   emit(null, 'KITCHEN_STATUS', { isOpen: req.body.isOpen });
   res.json({ isOpen: req.body.isOpen });
 }));
@@ -136,6 +139,7 @@ apiRouter.get('/admin/settings', requireAuth, requireRole('admin'), wrap(async (
 
 apiRouter.put('/admin/settings', requireAuth, requireRole('admin'), validate(adminSettingsSchema), wrap(async (req, res) => {
   await setSetting('delivery_fee_ghs', req.body.deliveryFeeGhs);
+  forget('config');
   emit(null, 'CONFIG_CHANGED');
   res.json(await adminSettings());
 }));

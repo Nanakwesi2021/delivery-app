@@ -102,27 +102,29 @@ describe('secrets and OTP', () => {
     process.env.NODE_ENV = env;
   });
   it('limits codes per number per hour and keeps counting wrong guesses across resends', async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
     try {
       const p = phone();
       const spy = vi.spyOn(OtpService, 'generateCode').mockReturnValue('482913');
       let sent = 0;
       for (let i = 0; i < 20; i++) {
         if ((await OtpService.sendOtp(p)).success) sent++;
-        for (let g = 0; g < 4; g++) OtpService.verifyOtp(p, '000000');
-        vi.advanceTimersByTime(31_000);
+        for (let g = 0; g < 4; g++) await OtpService.verifyOtp(p, '000000');
+        vi.setSystemTime(Date.now() + 31_000);
       }
       spy.mockRestore();
       expect(sent).toBeLessThanOrEqual(5);
-      expect(OtpService.verifyOtp(p, '482913').valid).toBe(false);
+      expect((await OtpService.verifyOtp(p, '482913')).valid).toBe(false);
     } finally {
       vi.useRealTimers();
     }
   });
   it('locks password guessing for an account', async () => {
+    const compare = vi.spyOn(AuthService, 'comparePassword').mockResolvedValue(false); // hashing is slow on purpose
     for (let i = 0; i < 10; i++) await AuthService.login('kwame@freshbite.com', 'wrong').catch(() => 0);
     await expect(AuthService.login('kwame@freshbite.com', 'wrong')).rejects.toThrow(/too many/i);
-  }, 20_000);
+    compare.mockRestore();
+  });
 });
 
 describe('a bad message cannot crash the server', () => {

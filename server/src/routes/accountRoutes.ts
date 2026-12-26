@@ -73,7 +73,7 @@ accountRouter.put('/me/places', ...customer, validate(savedPlacesSchema), handle
 // ---- Wallet ----
 accountRouter.get('/me/wallet', ...customer, handle(async (req) => ({
   balance: await Account.walletBalance(uid(req)),
-  transactions: await Account.walletTransactions(uid(req))
+  transactions: await Account.walletTransactions(uid(req), 200)
 })));
 
 // ---- Inbox ----

@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { insert, many, patch, run } from '../database/db';
 import { emit } from '../realtime';
+import { cached, forget } from '../shared';
 
 export class MenuService {
   // 1. Get all menu products
@@ -22,6 +23,11 @@ export class MenuService {
     }));
   }
 
+  /** For browsing. Orders are priced from the database itself. */
+  static getPublicMenu() {
+    return cached('menu', 30, () => this.getAllProducts());
+  }
+
   /** Give every size/add-on a stable id so orders can reference them. */
   static normaliseOptions(productData: any) {
     const sizes = (productData.sizes || []).map((sz: any, i: number) => ({
@@ -39,6 +45,7 @@ export class MenuService {
 
   /** Tells every open app about the menu as it is now. */
   private static async publish() {
+    forget('menu');
     const all = await this.getAllProducts();
     emit(null, 'SYNC_PRODUCTS', all);
     return all;

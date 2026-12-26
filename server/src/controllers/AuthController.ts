@@ -75,7 +75,7 @@ export class AuthController {
         res.status(400).json({ error: 'Enter a valid Ghana mobile number.' });
         return;
       }
-      const result = OtpService.verifyOtp(phone, req.body.code);
+      const result = await OtpService.verifyOtp(phone, req.body.code);
       if (!result.valid) {
         res.status(400).json({ error: result.message });
         return;

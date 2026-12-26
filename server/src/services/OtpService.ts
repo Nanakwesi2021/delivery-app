@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import { one, run, tx } from '../database/db';
+import { getJwtSecret } from './AuthService';
 
 const OTP_EXPIRY_MINUTES = 5;
 const MAX_ATTEMPTS = 5;
@@ -17,36 +19,14 @@ const dailySmsCap = () => {
 /** Codes may be printed to the log only where NODE_ENV says so, never by default. */
 const isLocal = () => process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
 
-interface OtpRecord {
-  phone: string;
-  codeHash: string;
-  expiresAt: number;
-  sentAt: number;
-  attempts: number;
-}
+/** Six digits are quickly tried one by one, so the hash is keyed with our own secret. */
+const hashCode = (phone: string, code: string) => crypto.createHmac('sha256', getJwtSecret()).update(`otp:${phone}:${code}`).digest('hex');
 
-// In-memory: codes live for 5 minutes, so losing them on restart is acceptable.
-const otpStore = new Map<string, OtpRecord>();
-
-/** Send and wrong-guess times per phone, kept across resends. */
-const history = new Map<string, { sent: number[]; wrong: number[] }>();
-let smsToday = { day: '', count: 0 };
-
-function historyFor(phone: string, now: number) {
-  const h = history.get(phone) || { sent: [], wrong: [] };
-  h.sent = h.sent.filter((t) => now - t < 24 * HOUR);
-  h.wrong = h.wrong.filter((t) => now - t < HOUR);
-  history.set(phone, h);
-  return h;
-}
-
-/** Forget expired codes and idle numbers. */
-function prune(now: number) {
-  for (const [p, r] of otpStore) if (r.expiresAt < now) otpStore.delete(p);
-  for (const [p, h] of history) if (!h.sent.some((t) => now - t < 24 * HOUR)) history.delete(p);
-}
-
-const hashCode = (code: string) => crypto.createHash('sha256').update(code).digest('hex');
+const iso = (ms: number) => new Date(ms).toISOString();
+const forgetCode = (phone: string) => run('DELETE FROM otp_codes WHERE phone = $1', [phone]);
+const note = (phone: string, kind: 'sent' | 'wrong', now: number) => run('INSERT INTO otp_events (phone, kind, at) VALUES ($1, $2, $3)', [phone, kind, iso(now)]);
+const wrongThisHour = async (phone: string, now: number) =>
+  (await one(`SELECT count(*) AS n FROM otp_events WHERE phone = $1 AND kind = 'wrong' AND at > $2`, [phone, iso(now - HOUR)])).n;
 
 function safeEqual(a: string, b: string): boolean {
   const ab = Buffer.from(a);
@@ -64,43 +44,48 @@ export class OtpService {
     return !process.env.ARKESEL_API_KEY && isLocal();
   }
 
-  static async sendOtp(phone: string): Promise<{ success: boolean; message: string; retryAfter?: number }> {
-    const existing = otpStore.get(phone);
-    const now = Date.now();
-    if (existing && now - existing.sentAt < RESEND_COOLDOWN_SECONDS * 1000) {
-      const retryAfter = Math.ceil((RESEND_COOLDOWN_SECONDS * 1000 - (now - existing.sentAt)) / 1000);
-      return { success: false, message: `Please wait ${retryAfter}s before requesting another code.`, retryAfter };
-    }
+  /** Checks the limits and saves a new code, all at once. Returns the code, or why not. */
+  private static reserve(phone: string): Promise<{ code: string } | { message: string; retryAfter?: number }> {
+    return tx(async () => {
+      const now = Date.now();
+      const existing = await one('SELECT sent_at FROM otp_codes WHERE phone = $1', [phone]);
+      const wait = existing ? Math.ceil((RESEND_COOLDOWN_SECONDS * 1000 - (now - Date.parse(existing.sent_at))) / 1000) : 0;
+      if (wait > 0) return { message: `Please wait ${wait}s before requesting another code.`, retryAfter: wait };
 
-    prune(now);
-    const h = historyFor(phone, now);
-    const lastHour = h.sent.filter((t) => now - t < HOUR);
-    if (lastHour.length >= MAX_CODES_PER_HOUR || h.sent.length >= MAX_CODES_PER_DAY || h.wrong.length >= MAX_WRONG_PER_HOUR) {
-      return { success: false, message: 'Too many codes for this number. Please try again later.', retryAfter: 3600 };
-    }
-    const day = new Date(now).toISOString().slice(0, 10);
-    if (smsToday.day !== day) smsToday = { day, count: 0 };
-    if (smsToday.count >= dailySmsCap()) {
-      console.error('[OTP] Daily SMS cap reached. Raise OTP_DAILY_SMS_CAP if this is real traffic.');
-      return { success: false, message: 'SMS verification is temporarily unavailable.' };
-    }
-    smsToday.count += 1;
-    h.sent.push(now);
+      const sent = await one(
+        `SELECT count(*) FILTER (WHERE at > $2) AS hour, count(*) AS day FROM otp_events WHERE phone = $1 AND kind = 'sent' AND at > $3`,
+        [phone, iso(now - HOUR), iso(now - 24 * HOUR)]
+      );
+      if (sent.hour >= MAX_CODES_PER_HOUR || sent.day >= MAX_CODES_PER_DAY || (await wrongThisHour(phone, now)) >= MAX_WRONG_PER_HOUR) {
+        return { message: 'Too many codes for this number. Please try again later.', retryAfter: 3600 };
+      }
+      const today = await one(`SELECT count(*) AS n FROM otp_events WHERE kind = 'sent' AND at >= $1`, [`${iso(now).slice(0, 10)}T00:00:00.000Z`]);
+      if (today.n >= dailySmsCap()) {
+        console.error('[OTP] Daily SMS cap reached. Raise OTP_DAILY_SMS_CAP if this is real traffic.');
+        return { message: 'SMS verification is temporarily unavailable.' };
+      }
 
-    const code = this.generateCode();
-    otpStore.set(phone, {
-      phone,
-      codeHash: hashCode(code),
-      expiresAt: now + OTP_EXPIRY_MINUTES * 60 * 1000,
-      sentAt: now,
-      attempts: 0
+      const code = this.generateCode();
+      await note(phone, 'sent', now);
+      await run(
+        `INSERT INTO otp_codes (phone, code_hash, attempts, sent_at, expires_at) VALUES ($1, $2, 0, $3, $4)
+         ON CONFLICT (phone) DO UPDATE SET code_hash = excluded.code_hash, attempts = 0, sent_at = excluded.sent_at, expires_at = excluded.expires_at`,
+        [phone, hashCode(phone, code), iso(now), iso(now + OTP_EXPIRY_MINUTES * 60_000)]
+      );
+      return { code };
     });
+  }
+
+  static async sendOtp(phone: string): Promise<{ success: boolean; message: string; retryAfter?: number }> {
+    const reserved = await this.reserve(phone);
+    if (!('code' in reserved)) return { success: false, ...reserved };
+    const { code } = reserved;
 
     const apiKey = process.env.ARKESEL_API_KEY;
     if (!apiKey) {
       if (!isLocal()) {
         console.error('[OTP] ARKESEL_API_KEY is not set; cannot send SMS.');
-        otpStore.delete(phone);
+        await forgetCode(phone);
         return { success: false, message: 'SMS verification is temporarily unavailable.' };
       }
       console.log(`[OTP-DEV] Code for ${phone}: ${code}`);
@@ -121,48 +106,47 @@ export class OtpService {
 
       if (!res.ok) {
         console.error(`[OTP] Arkesel API error: ${res.status}`);
-        otpStore.delete(phone);
+        await forgetCode(phone);
         return { success: false, message: 'Failed to send verification code.' };
       }
 
       return { success: true, message: 'OTP sent successfully.' };
     } catch (err) {
       console.error('[OTP] Failed to send SMS:', err);
-      otpStore.delete(phone);
+      await forgetCode(phone);
       return { success: false, message: 'Failed to send verification code.' };
     }
   }
 
-  static verifyOtp(phone: string, code: string): { valid: boolean; message: string } {
-    const record = otpStore.get(phone);
+  static verifyOtp(phone: string, code: string): Promise<{ valid: boolean; message: string }> {
+    return tx(async () => {
+      const now = Date.now();
+      const record = await one('SELECT * FROM otp_codes WHERE phone = $1', [phone]);
+      if (!record) return { valid: false, message: 'No verification code found. Request a new one.' };
 
-    if (!record) {
-      return { valid: false, message: 'No verification code found. Request a new one.' };
-    }
-
-    if (record.expiresAt < Date.now()) {
-      otpStore.delete(phone);
-      return { valid: false, message: 'Verification code has expired. Request a new one.' };
-    }
-
-    if (!safeEqual(record.codeHash, hashCode(String(code)))) {
-      record.attempts += 1;
-      const h = historyFor(phone, Date.now());
-      h.wrong.push(Date.now());
-      if (record.attempts >= MAX_ATTEMPTS || h.wrong.length >= MAX_WRONG_PER_HOUR) {
-        otpStore.delete(phone);
-        return { valid: false, message: 'Too many wrong attempts. Request a new code.' };
+      if (Date.parse(record.expires_at) < now) {
+        await forgetCode(phone);
+        return { valid: false, message: 'Verification code has expired. Request a new one.' };
       }
-      return { valid: false, message: 'Invalid verification code.' };
-    }
 
-    otpStore.delete(phone);
-    return { valid: true, message: 'Phone verified successfully.' };
+      if (!safeEqual(record.code_hash, hashCode(phone, String(code)))) {
+        await note(phone, 'wrong', now);
+        if (record.attempts + 1 >= MAX_ATTEMPTS || (await wrongThisHour(phone, now)) >= MAX_WRONG_PER_HOUR) {
+          await forgetCode(phone);
+          return { valid: false, message: 'Too many wrong attempts. Request a new code.' };
+        }
+        await run('UPDATE otp_codes SET attempts = attempts + 1 WHERE phone = $1', [phone]);
+        return { valid: false, message: 'Invalid verification code.' };
+      }
+
+      await forgetCode(phone);
+      return { valid: true, message: 'Phone verified successfully.' };
+    });
   }
 
   /** Test helper. */
-  static _reset() {
-    otpStore.clear();
-    history.clear();
+  static async _reset() {
+    await run('DELETE FROM otp_codes');
+    await run('DELETE FROM otp_events');
   }
 }

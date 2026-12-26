@@ -303,10 +303,49 @@ CREATE TABLE shopping_lists (
 );
 CREATE INDEX shopping_lists_user ON shopping_lists (user_id);
 `
+  },
+  {
+    id: 3,
+    name: 'state shared by several servers',
+    sql: `
+-- SMS codes and limits. Codes are keyed hashes. Rows are deleted after 48 hours at most.
+CREATE TABLE otp_codes (
+  phone text PRIMARY KEY,
+  code_hash text NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  sent_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE otp_events (
+  phone text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('sent', 'wrong')),
+  at timestamptz NOT NULL
+);
+CREATE INDEX otp_events_phone ON otp_events (phone, at);
+CREATE INDEX otp_events_at ON otp_events (at);
+
+CREATE TABLE login_failures (
+  key text PRIMARY KEY,
+  count integer NOT NULL,
+  reset_at timestamptz NOT NULL
+);
+
+-- Which server does the timed work, and which servers are running.
+CREATE TABLE job_leases (
+  name text PRIMARY KEY,
+  server text NOT NULL,
+  until timestamptz NOT NULL
+);
+
+-- When any server last had this rider's app connected.
+ALTER TABLE driver_profiles ADD COLUMN seen_at timestamptz;
+
+CREATE INDEX group_carts_order ON group_carts (order_number) WHERE order_number IS NOT NULL;
+`
   }
 ];
 
-/** Every table, parents before children. Used by the import and the export. */
+/** Every table worth keeping, parents before children. Used by the import and the export. */
 export const TABLES = [
   'users',
   'customer_profiles',

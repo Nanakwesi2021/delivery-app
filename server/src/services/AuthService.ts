@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { insert, many, one, patch, patchCustomerProfile, savePassword, tx, userRow } from '../database/db';
+import { insert, many, one, patch, patchCustomerProfile, run, savePassword, tx, userRow } from '../database/db';
 
 // Read lazily so .env (or the test runner) can set it before first use.
 export function getJwtSecret(): string {
@@ -49,7 +49,22 @@ const findStaff = (email: string, phone: string | null) =>
 // Password guessing: 10 wrong tries locks that account's sign-in for 15 minutes.
 const MAX_LOGIN_FAILURES = 10;
 const LOGIN_LOCK_MS = 15 * 60_000;
-const loginFailures = new Map<string, { count: number; resetAt: number }>();
+/**
+ * Counts this try before the password is looked at, so guesses sent at the same moment
+ * cannot all slip under the limit. Kept in the database: every server sees the same count.
+ */
+async function countLoginTry(key: string): Promise<number> {
+  const now = Date.now();
+  const row = await one(
+    `INSERT INTO login_failures AS f (key, count, reset_at) VALUES ($1, 1, $2)
+     ON CONFLICT (key) DO UPDATE SET
+       count = CASE WHEN f.reset_at <= $3 THEN 1 ELSE f.count + 1 END,
+       reset_at = CASE WHEN f.reset_at <= $3 THEN excluded.reset_at ELSE f.reset_at END
+     RETURNING count`,
+    [key, new Date(now + LOGIN_LOCK_MS).toISOString(), new Date(now).toISOString()]
+  );
+  return row.count;
+}
 export class TooManyAttemptsError extends Error {}
 
 // Compared against when the account does not exist, so both answers take the same time.
@@ -250,21 +265,16 @@ export class AuthService {
     const phone = normalizeGhanaPhone(identifier);
     const row = await findStaff(email, phone);
 
-    const key = row?.id || email;
-    const failures = loginFailures.get(key);
-    if (failures && failures.resetAt > Date.now() && failures.count >= MAX_LOGIN_FAILURES) {
+    // Hashed: what people type here may be someone's address.
+    const key = crypto.createHash('sha256').update(row?.id || email).digest('hex');
+    if ((await countLoginTry(key)) > MAX_LOGIN_FAILURES) {
       throw new TooManyAttemptsError('Too many wrong passwords. Try again in 15 minutes.');
     }
 
     const match = await this.comparePassword(password, row?.password_hash || DUMMY_HASH);
     const allowed = match && row?.password_hash && row.status === 'active';
-    if (!allowed) {
-      if (loginFailures.size > 10_000) loginFailures.clear();
-      const current = failures && failures.resetAt > Date.now() ? failures : { count: 0, resetAt: Date.now() + LOGIN_LOCK_MS };
-      loginFailures.set(key, { ...current, count: current.count + 1 });
-      throw new Error('Invalid credentials.');
-    }
-    loginFailures.delete(key);
+    if (!allowed) throw new Error('Invalid credentials.');
+    await run('DELETE FROM login_failures WHERE key = $1', [key]);
 
     const user = this.toPayload(row);
     return { user, token: this.generateToken(user, row.token_version) };
