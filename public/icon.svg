@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#000"/>
+  <text x="256" y="318" text-anchor="middle" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="200" font-weight="900" fill="#fff" letter-spacing="-8">FB</text>
+  <circle cx="390" cy="150" r="34" fill="#06C167"/>
+</svg>

@@ -3,13 +3,131 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Outfit', system-ui, sans-serif;
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: #0d0d0e;
     color: #0b0b0c;
+    /* Stop pull-to-refresh / rubber-banding from dragging the whole app shell */
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
   }
+
+  /* Remove the 300ms double-tap delay on controls without disabling pinch-zoom */
+  button,
+  a,
+  [role='button'],
+  input,
+  select,
+  textarea,
+  label {
+    touch-action: manipulation;
+  }
+
+  /* App chrome shouldn't get selected on long-press, but content (order numbers,
+     promo codes, addresses) still can be. */
+  button,
+  nav,
+  [role='button'],
+  [role='tab'] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* iOS Safari zooms the page when focusing any field under 16px. On touch
+     devices force 16px so the layout doesn't jump on every tap. */
+  @media (pointer: coarse) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
+  /* Visible keyboard focus everywhere (many controls set outline-none) */
+  :focus-visible {
+    outline: 2px solid #0b0b0c !important;
+    outline-offset: 2px;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
+/* ===== App viewport & safe areas ===== */
+.app-viewport {
+  height: 100vh; /* fallback */
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pb-safe-3 {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+.pb-safe-4 {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Momentum scrolling that doesn't chain into the page behind */
+.scroll-area {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+/* ===== Entry animations (used by modals, sheets and toasts) ===== */
+@keyframes fb-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fb-scale-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes fb-slide-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.animate-fadeIn {
+  animation: fb-fade-in 0.2s ease-out both;
+}
+
+.animate-scaleIn {
+  animation: fb-scale-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.animate-slideUp {
+  animation: fb-slide-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
 /* Apple Glass & Liquid Glassmorphism Utilities */
@@ -139,3 +257,59 @@
   animation: radar-pulse-wide 3s cubic-bezier(0.1, 0.7, 0.1, 1) infinite;
 }
 
+
+/* Respect users who ask the OS for less motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Customer app look ---------- */
+.customer-app { background: #fff; }
+
+/* ---------- OpenStreetMap (Leaflet) ---------- */
+/* Grey tiles, so the green and yellow markers stand out. */
+.fb-map .leaflet-tile-pane { filter: grayscale(1) contrast(1.04) brightness(1.03); }
+.fb-map .leaflet-container { background: #EDEDED; font-family: inherit; }
+.fb-map-dark .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(0.85) contrast(0.9); }
+.fb-map-dark .leaflet-container { background: #111114; }
+.fb-map .leaflet-control-attribution { font-size: 9px; background: rgba(255,255,255,0.8); padding: 0 4px; }
+/* The rider's sheet covers the bottom of the map; the map credit has to stay readable. */
+.fb-map-rider .leaflet-bottom { bottom: 46%; }
+.fb-marker { background: none; border: 0; }
+.fb-pin { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 34px; height: 34px; }
+.fb-pin-dot { width: 30px; height: 30px; border-radius: 9999px; background: #0A4A35; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.28); border: 2px solid #fff; }
+.fb-pin-rider .fb-pin-dot { border-color: #06C167; }
+.fb-pin-stale { opacity: 0.55; }
+.fb-pin-label { position: absolute; bottom: 36px; white-space: nowrap; background: #fff; color: #000; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 9999px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.fb-pin-rider .fb-pin-label { background: #06C167; }
+.fb-me { position: relative; display: block; width: 22px; height: 22px; }
+.fb-me-dot { position: absolute; inset: 4px; border-radius: 9999px; background: #000; border: 3px solid #fff; box-shadow: 0 0 0 2px #06C167, 0 2px 8px rgba(0,0,0,0.3); }
+.fb-me-pulse { position: absolute; inset: -6px; border-radius: 9999px; background: rgba(6,193,103,0.25); animation: fb-pulse 2s ease-out infinite; }
+@keyframes fb-pulse { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fb-me-pulse { animation: none; } }
+
+/* ---------- Simple mode (Account › Simple mode) ---------- */
+/* Everything in the customer app gets bigger (text, buttons, tap targets),
+   and pale grey text gets darker so it is easier to read. */
+.simple-mode { zoom: 1.15; }
+.simple-mode [class*="text-[#8E8E93]"],
+.simple-mode [class*="text-[#AEAEB2]"],
+.simple-mode [class*="text-[#ABABAB]"] { color: #48484A; }
+.simple-mode [class*="text-[#6E6E73]"],
+.simple-mode [class*="text-[#545454]"] { color: #2C2C2E; }
+.simple-mode [class*="text-[9px]"],
+.simple-mode [class*="text-[10px]"] { font-size: 11px; }
+
+/* Account screens size themselves to the app column, not the window. */
+.acct-page { container-type: inline-size; }
+@container (min-width: 600px) {
+  .acct-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .acct-promos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

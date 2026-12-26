@@ -13,6 +13,9 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
   const [otp, setOtp] = useState<string>('4892');
   const [address, setAddress] = useState<string>(user.defaultAddress || 'House 14, Oxford Street, Osu, Accra');
 
+  const phoneDigits = phone.replace(/\D/g, '');
+  const phoneValid = phoneDigits.length >= 9 && phoneDigits.length <= 10;
+
   const handleVerifyOtp = () => {
     setUser((prev) => ({ ...prev, phone, isPhoneVerified: true }));
     setStep('address');
@@ -25,11 +28,16 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
   };
 
   return (
-    <div className="absolute inset-0 bg-white z-50 flex flex-col justify-between p-6 animate-fadeIn select-none">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Welcome to FreshBite"
+      className="absolute inset-0 bg-white z-50 flex flex-col justify-between p-6 pb-safe-4 scroll-area animate-fadeIn"
+    >
       {step === 'splash' && (
         <div className="flex-1 flex flex-col justify-between py-6">
           <div className="text-center space-y-4 pt-8">
-            <div className="w-16 h-16 bg-black text-white rounded-2xl mx-auto flex items-center justify-center font-black text-2xl tracking-tighter shadow-lg">
+            <div className="w-16 h-16 bg-forest text-white rounded-2xl mx-auto flex items-center justify-center font-black text-2xl tracking-tighter shadow-lg">
               FB
             </div>
             <div>
@@ -60,7 +68,7 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
           <div className="space-y-3">
             <button
               onClick={() => setStep('phone')}
-              className="w-full bg-[#000000] text-white font-bold py-4 rounded-[8px] flex items-center justify-center gap-2 active:scale-98 transition-transform text-sm"
+              className="w-full bg-forest text-white font-bold py-4 rounded-[8px] flex items-center justify-center gap-2 active:scale-98 transition-transform text-sm"
             >
               <span>Get started</span>
               <ArrowRight className="w-4 h-4" />
@@ -81,11 +89,17 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
             </p>
 
             <div className="flex items-center gap-2 border border-[#F0F0F0] bg-[#F6F6F6] p-3 rounded-[8px]">
-              <span className="text-xs font-bold text-neutral-900 flex items-center gap-1">
+              <span className="text-sm font-bold text-neutral-900 flex items-center gap-1" aria-hidden>
                 🇬🇭 +233
               </span>
               <input
                 type="tel"
+                inputMode="tel"
+                autoComplete="tel-national"
+                enterKeyHint="send"
+                aria-label="Phone number, Ghana +233"
+                aria-invalid={!phoneValid}
+                onKeyDown={(e) => e.key === 'Enter' && phoneValid && setStep('otp')}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="24 123 4567"
@@ -96,8 +110,10 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
           </div>
 
           <button
+            type="button"
             onClick={() => setStep('otp')}
-            className="w-full bg-[#000000] text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98"
+            disabled={!phoneValid}
+            className="w-full bg-forest text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98 disabled:opacity-40"
           >
             Send OTP Code
           </button>
@@ -131,7 +147,7 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
 
           <button
             onClick={handleVerifyOtp}
-            className="w-full bg-[#000000] text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98"
+            className="w-full bg-forest text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98"
           >
             Confirm & Continue
           </button>
@@ -154,6 +170,8 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
                 <MapPin className="w-4 h-4 text-neutral-900 shrink-0" />
                 <input
                   type="text"
+                  autoComplete="street-address"
+                  aria-label="Street address or landmark"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="e.g. Oxford Street, Osu, Accra"
@@ -164,8 +182,10 @@ export const OnboardingAuthModal: React.FC<OnboardingAuthModalProps> = ({ onClos
           </div>
 
           <button
+            type="button"
             onClick={handleSaveAddressAndFinish}
-            className="w-full bg-[#000000] text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98 flex items-center justify-center gap-2"
+            disabled={address.trim().length < 5}
+            className="w-full disabled:opacity-40 bg-forest text-white font-bold py-3.5 rounded-[8px] text-sm active:scale-98 flex items-center justify-center gap-2"
           >
             <span>Start Ordering</span>
             <CheckCircle2 className="w-4 h-4" />

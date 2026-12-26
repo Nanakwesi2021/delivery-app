@@ -1,7 +1,9 @@
 export type Role = 'customer' | 'vendor' | 'driver' | 'admin';
 
 export interface SizeOption {
-  name: 'Regular' | 'Large' | 'Standard' | 'Mega';
+  /** Set for menu items that come from the server. */
+  id?: string;
+  name: string;
   priceDelta: number;
 }
 
@@ -16,8 +18,10 @@ export interface Product {
   name: string;
   description: string;
   price: number;
-  category: 'All' | 'Burgers' | 'Wraps' | 'Sides' | 'Drinks' | 'Smoothies';
+  /** e.g. Burgers, Wraps, Sides. The kitchen can add new ones. */
+  category: string;
   imageUrl: string;
+  calories?: number;
   rating: number;
   orderCount: number;
   isAvailable: boolean;
@@ -67,8 +71,9 @@ export interface Order {
     label: string;
     street: string;
     landmark?: string;
-    lat: number;
-    lng: number;
+    /** Pin dropped by the customer (live orders may not have one). */
+    lat?: number;
+    lng?: number;
   };
   items: SelectedCartItem[];
   itemPrepList: OrderItemPrepStatus[];
@@ -76,6 +81,14 @@ export interface Order {
   deliveryFee: number;
   discount: number;
   total: number;
+  /** FreshBite Cash used on this order (already taken off total). */
+  walletApplied?: number;
+  /** Someone else receiving the food. */
+  recipient?: { name: string; phone: string } | null;
+  /** Business billed on the receipt. */
+  business?: { companyName: string; tin: string } | null;
+  /** Money going back to the customer. */
+  refund?: { status: 'due' | 'requested' | 'done'; amount: number } | null;
   promoCode?: string;
   specialInstructions?: string;
   paymentMethod: 'momo' | 'card' | 'cash';
@@ -95,6 +108,10 @@ export interface Order {
     vehicle: string;
     vehiclePlate: string;
     rating: number;
+    lat?: number;
+    lng?: number;
+    /** When the rider's phone last reported GPS (ms). */
+    locationUpdatedAt?: number;
   };
 }
 
@@ -110,6 +127,12 @@ export interface DriverJobOffer {
   distanceKm: number;
   estimatedMinutes: number;
   expiresInSeconds: number;
+  /** Absolute expiry (live mode). */
+  expiresAt?: number;
+  kitchenLat?: number;
+  kitchenLng?: number;
+  dropoffLat?: number;
+  dropoffLng?: number;
 }
 
 // 1. Customer Persona (Ama)
@@ -120,15 +143,31 @@ export interface CustomerProfile {
   email: string;
   isPhoneVerified: boolean;
   defaultAddress: string;
+  /** Map pin for the default address. */
+  defaultLocation?: { lat: number; lng: number } | null;
   savedAddresses: {
     id: string;
     label: string;
     address: string;
     isDefault: boolean;
+    lat?: number;
+    lng?: number;
   }[];
   favoritePayment: 'momo' | 'card' | 'cash';
   cutleryPreference: boolean;
   dietaryNotes: string;
+  /** Promotions in the inbox. */
+  marketingOptIn?: boolean;
+  /** Inbox entries for order progress. */
+  orderUpdates?: boolean;
+  /** Larger text and controls across the customer app. */
+  simpleMode?: boolean;
+  /** When the privacy checkup was last completed (ISO). */
+  privacyCheckupAt?: string | null;
+  /** Which drawn picture they chose (see AvatarArt). */
+  avatar?: string;
+  /** Dishes they hearted. */
+  favorites?: string[];
 }
 
 // 2. Kitchen / Vendor Persona (Chef Kwaku)
@@ -162,6 +201,9 @@ export interface DriverProfile {
   driverLicenseNumber: string;
   isLicenseVerified: boolean;
   todayEarnings: number;
+  /** Live: what we still owe the rider, and cash they collected for us. */
+  owedGhs?: number;
+  cashHeldGhs?: number;
   tier: 'Gold Tier' | 'Silver Tier' | 'Bronze Tier';
   emergencyContact: string;
 }

@@ -1,57 +1,98 @@
-import { Request, Response } from 'express';
-import { DispatchService } from '../services/DispatchService';
-import { db } from '../database/db';
+import { Response } from 'express';
+import { DispatchService, OfferError } from '../services/DispatchService';
+import { driverEarnings, driverProfileRow, patchDriverProfile } from '../database/db';
+import { AuthenticatedRequest } from '../middleware/auth';
+import { normalizeGhanaPhone } from '../services/AuthService';
+
+/** Drivers act only as themselves; admins may name a driver. */
+const driverIdFor = (req: AuthenticatedRequest, requested?: string) =>
+  req.user!.role === 'admin' && requested ? requested : req.user!.id;
 
 export class DriverController {
-  static getOffers(req: Request, res: Response): void {
+  static async getOffers(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const driverId = String(req.params.driverId);
-      const offers = db.prepare(`
-        SELECT * FROM driver_offers WHERE driver_id = ? AND status = 'pending' AND expires_at > datetime('now')
-      `).all(driverId);
-      res.json(offers);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+      const driverId = driverIdFor(req, String(req.params.driverId));
+      if (req.user!.role === 'driver' && req.params.driverId !== 'me' && req.params.driverId !== req.user!.id) {
+        res.status(403).json({ error: 'You can only see your own offers.' });
+        return;
+      }
+      res.json(await DispatchService.getLiveOffersForDriver(driverId));
+    } catch {
+      res.status(500).json({ error: 'An unexpected error occurred.' });
     }
   }
 
-  static acceptOffer(req: Request, res: Response): void {
+  static async getStatus(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const dp = await driverProfileRow(req.user!.id);
+    if (!dp) {
+      res.status(404).json({ error: 'Driver profile not found.' });
+      return;
+    }
+    const money = await driverEarnings(req.user!.id);
+    res.json({
+      isOnline: dp.is_online,
+      todayEarnings: money.today,
+      deliveriesToday: money.deliveriesToday,
+      owedGhs: money.owed,
+      cashHeldGhs: money.cashHeld,
+      momoNumber: dp.momo_number || '',
+      licenseNumber: dp.license_number || '',
+      completedDeliveries: dp.completed_deliveries || 0,
+      rating: dp.rating,
+      vehicleType: dp.vehicle_type,
+      vehiclePlate: dp.vehicle_plate
+    });
+  }
+
+  /** Riders may change where they are paid; ops sees the new number on their card. */
+  static async updatePayoutNumber(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const phone = normalizeGhanaPhone(req.body.momoNumber);
+    const dp = await driverProfileRow(req.user!.id);
+    if (!phone || !dp) {
+      res.status(400).json({ error: 'Enter a valid Ghana mobile number.' });
+      return;
+    }
+    await patchDriverProfile(req.user!.id, { momo_number: phone });
+    res.json({ momoNumber: phone });
+  }
+
+  static async acceptOffer(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { offerId, driverId } = req.body;
-      const order = DispatchService.acceptOffer(offerId, driverId);
+      const order = await DispatchService.acceptOffer(req.body.offerId, req.user!.id);
       res.json(order);
     } catch (err: any) {
-      res.status(400).json({ error: err.message });
+      if (!(err instanceof OfferError)) console.error('[Dispatch] accept failed:', err?.message);
+      res.status(409).json({ error: err instanceof OfferError ? err.message : 'Failed to accept offer.' });
     }
   }
 
-  static declineOffer(req: Request, res: Response): void {
+  static async declineOffer(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { offerId, driverId } = req.body;
-      DispatchService.declineOffer(offerId, driverId);
+      await DispatchService.declineOffer(req.body.offerId, req.user!.id);
       res.json({ success: true });
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to decline offer.' });
     }
   }
 
-  static updateLocation(req: Request, res: Response): void {
+  static async updateLocation(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { driverId, lat, lng } = req.body;
-      DispatchService.updateDriverLocation(driverId, lat, lng);
+      const { lat, lng } = req.body;
+      await DispatchService.updateDriverLocation(req.user!.id, lat, lng);
       res.json({ success: true });
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to update location.' });
     }
   }
 
-  static toggleOnline(req: Request, res: Response): void {
+  static async toggleOnline(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { driverId, isOnline } = req.body;
-      db.prepare('UPDATE driver_profiles SET is_online = ? WHERE user_id = ?').run(isOnline ? 1 : 0, driverId);
+      const { isOnline } = req.body;
+      await patchDriverProfile(req.user!.id, { is_online: Boolean(isOnline) });
+      if (isOnline) await DispatchService.sweep();
       res.json({ success: true, isOnline });
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch {
+      res.status(400).json({ error: 'Failed to update online status.' });
     }
   }
 }

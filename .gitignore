@@ -62,6 +62,22 @@ dist-ssr
 *.local
 server/dist
 
+# SQLite database (contains PII and password hashes)
+server/data/
+
+# Capacitor native builds
+ios/App/Pods/
+ios/App/build/
+ios/App/App/public/
+android/app/build/
+
 # OS files
 .DS_Store
 Thumbs.db
+
+# Backend runtime data (customer accounts, orders) never goes in git
+server/data/
+
+# Playwright
+test-results/
+playwright-report/

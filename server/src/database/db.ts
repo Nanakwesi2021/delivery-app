@@ -1,562 +1,199 @@
-import path from 'path';
 import fs from 'fs';
+import path from 'path';
+import { connect, engineKind, execScript, many, one, run, tx } from './engine';
+import { importStore, readJsonStore } from './importJson';
+import { MIGRATIONS, TABLES, TableName } from './schema';
+import { seedInitialData } from './seed';
 
-const dataDir = path.join(__dirname, '../../data');
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
-}
+export { afterCommit, disconnect as closeDatabase, many, one, run, tx } from './engine';
 
-const dbPath = path.join(dataDir, 'freshbite.json');
+// ---------------------------------------------------------------------------
+// Start-up
+// ---------------------------------------------------------------------------
 
-export interface DatabaseStore {
-  users: any[];
-  customer_profiles: any[];
-  driver_profiles: any[];
-  vendor_profiles: any[];
-  menu_items: any[];
-  orders: any[];
-  order_events: any[];
-  driver_offers: any[];
-  driver_payouts: any[];
-}
+/** Column name -> type for every table, read from the database itself. */
+const columns = new Map<string, Map<string, string>>();
+export const columnsOf = (table: TableName) => columns.get(table)!;
 
-let store: DatabaseStore = {
-  users: [],
-  customer_profiles: [],
-  driver_profiles: [],
-  vendor_profiles: [],
-  menu_items: [],
-  orders: [],
-  order_events: [],
-  driver_offers: [],
-  driver_payouts: []
-};
-
-// Load from disk if exists
-if (fs.existsSync(dbPath)) {
-  try {
-    const raw = fs.readFileSync(dbPath, 'utf8');
-    store = JSON.parse(raw);
-  } catch (e) {
-    console.error('Error reading freshbite.json, initializing fresh store');
-  }
-}
-
-function saveToDisk() {
-  try {
-    fs.writeFileSync(dbPath, JSON.stringify(store, null, 2), 'utf8');
-  } catch (e) {
-    console.error('Error saving freshbite.json to disk', e);
-  }
-}
-
-// Emulated SQL query helper for standard DB operations
-export const db = {
-  prepare: (sql: string) => {
-    return {
-      run: (...params: any[]) => {
-        const sqlLower = sql.toLowerCase().trim();
-
-        if (sqlLower.startsWith('insert into users')) {
-          const [id, name, email, phone, password_hash, role, status, avatar_url] = params;
-          store.users.push({ id, name, email, phone, password_hash, role, status, avatar_url, created_at: new Date().toISOString() });
-          saveToDisk();
-          return { changes: 1 };
-        }
-
-        if (sqlLower.startsWith('insert into customer_profiles')) {
-          const [user_id, default_address, preferred_payment, opt_in_cutlery] = params;
-          store.customer_profiles.push({ user_id, default_address, preferred_payment, opt_in_cutlery, saved_addresses_json: '[]' });
-          saveToDisk();
-          return { changes: 1 };
-        }
-
-        if (sqlLower.startsWith('insert into driver_profiles')) {
-          const [user_id, vehicle_type, vehicle_plate, license_number, ghana_card_number, momo_number, rating, completed_deliveries, today_earnings, is_online] = params;
-          store.driver_profiles.push({
-            user_id, vehicle_type, vehicle_plate, license_number, ghana_card_number, momo_number,
-            rating: rating || 5.0, completed_deliveries: completed_deliveries || 0,
-            today_earnings: today_earnings || 0.0, is_online: is_online || 1,
-            current_lat: 5.55602, current_lng: -0.1969
-          });
-          saveToDisk();
-          return { changes: 1 };
-        }
-
-        if (sqlLower.startsWith('insert into vendor_profiles')) {
-          const [user_id, branch_name, address, head_chef, sla_target_minutes] = params;
-          store.vendor_profiles.push({ user_id, branch_name, address, head_chef, sla_target_minutes, is_accepting_orders: 1 });
-          saveToDisk();
-          return { changes: 1 };
-        }
-
-        if (sqlLower.startsWith('insert into menu_items')) {
-          const [id, name, category, description, base_price, image_url, calories, is_available, sizes_json, addons_json] = params;
-          store.menu_items.push({ id, name, category, description, base_price, image_url, calories, is_available: is_available !== undefined ? is_available : 1, sizes_json, addons_json, created_at: new Date().toISOString() });
-          saveToDisk();
-          return { changes: 1 };
-        }
-
-        if (sqlLower.startsWith('insert into orders')) {
-          const [id, order_number, customer_id, customer_name, customer_phone, items_json, subtotal, delivery_fee, tax, discount, total, payment_method, payment_status, delivery_address_json, special_instructions, item_prep_list_json] = params;
-          store.orders.unshift({
-            id, order_number, customer_id, customer_name, customer_phone, items_json, subtotal,
-            delivery_fee, tax, discount, total, payment_method, payment_status, delivery_address_json,
-            special_instructions, status: 'pending', driver_id: null, prep_seconds_elapsed: 0,
-            item_prep_list_json, created_at: new Date().toISOString(), updated_at: new Date().toISOString()
-          });
-          saveToDisk();
-          return { changes: 1 };
-        }
-
-        if (sqlLower.startsWith('insert into order_events')) {
-          const [id, order_id, status, triggered_by, metadata_json] = params;
-          store.order_events.push({ id, order_id, status, triggered_by, metadata_json, created_at: new Date().toISOString() });
-          saveToDisk();
-          return { changes: 1 };
-        }
-
-        if (sqlLower.startsWith('insert into driver_offers')) {
-          const [id, order_id, driver_id, payout_ghs, expires_at] = params;
-          store.driver_offers.push({ id, order_id, driver_id, payout_ghs, distance_km: 3.2, estimated_minutes: 18, status: 'pending', expires_at, created_at: new Date().toISOString() });
-          saveToDisk();
-          return { changes: 1 };
-        }
-
-        if (sqlLower.startsWith('insert into driver_payouts')) {
-          const [id, driver_id, order_id, amount_ghs, momo_reference] = params;
-          store.driver_payouts.push({ id, driver_id, order_id, amount_ghs, momo_reference, status: 'settled', created_at: new Date().toISOString() });
-          saveToDisk();
-          return { changes: 1 };
-        }
-
-        // UPDATE handlers
-        if (sqlLower.includes('update orders set status')) {
-          const [newStatus, orderId] = params;
-          const ord = store.orders.find((o) => o.id === orderId);
-          if (ord) {
-            ord.status = newStatus;
-            ord.updated_at = new Date().toISOString();
-            saveToDisk();
-          }
-          return { changes: 1 };
-        }
-
-        if (sqlLower.includes('update orders set driver_id')) {
-          const [driverId, orderId] = params;
-          const ord = store.orders.find((o) => o.id === orderId);
-          if (ord) {
-            ord.driver_id = driverId;
-            ord.status = 'ready';
-            ord.updated_at = new Date().toISOString();
-            saveToDisk();
-          }
-          return { changes: 1 };
-        }
-
-        if (sqlLower.includes('update orders set item_prep_list_json')) {
-          const [json, orderId] = params;
-          const ord = store.orders.find((o) => o.id === orderId);
-          if (ord) {
-            ord.item_prep_list_json = json;
-            saveToDisk();
-          }
-          return { changes: 1 };
-        }
-
-        if (sqlLower.includes('update driver_offers set status = "accepted"')) {
-          const [offerId] = params;
-          const off = store.driver_offers.find((o) => o.id === offerId);
-          if (off) {
-            off.status = 'accepted';
-            saveToDisk();
-          }
-          return { changes: 1 };
-        }
-
-        if (sqlLower.includes('update driver_offers set status = "declined"')) {
-          const [offerId] = params;
-          const off = store.driver_offers.find((o) => o.id === offerId);
-          if (off) {
-            off.status = 'declined';
-            saveToDisk();
-          }
-          return { changes: 1 };
-        }
-
-        if (sqlLower.includes('update driver_profiles set current_lat')) {
-          const [lat, lng, driverId] = params;
-          const dp = store.driver_profiles.find((p) => p.user_id === driverId);
-          if (dp) {
-            dp.current_lat = lat;
-            dp.current_lng = lng;
-            saveToDisk();
-          }
-          return { changes: 1 };
-        }
-
-        if (sqlLower.includes('update driver_profiles set is_online')) {
-          const [isOnline, driverId] = params;
-          const dp = store.driver_profiles.find((p) => p.user_id === driverId);
-          if (dp) {
-            dp.is_online = isOnline;
-            saveToDisk();
-          }
-          return { changes: 1 };
-        }
-
-        if (sqlLower.includes('update driver_profiles set today_earnings')) {
-          const [payoutAmount, driverId] = params;
-          const dp = store.driver_profiles.find((p) => p.user_id === driverId);
-          if (dp) {
-            dp.today_earnings = (dp.today_earnings || 0) + payoutAmount;
-            dp.completed_deliveries = (dp.completed_deliveries || 0) + 1;
-            saveToDisk();
-          }
-          return { changes: 1 };
-        }
-
-        if (sqlLower.includes('update menu_items set name =')) {
-          const [name, category, description, basePrice, imageUrl, isAvailable, id] = params;
-          const item = store.menu_items.find((m) => m.id === id);
-          if (item) {
-            item.name = name;
-            item.category = category;
-            item.description = description;
-            item.base_price = basePrice;
-            item.image_url = imageUrl;
-            item.is_available = isAvailable;
-            saveToDisk();
-          }
-          return { changes: 1 };
-        }
-
-        if (sqlLower.includes('update menu_items set is_available = case')) {
-          const [id] = params;
-          const item = store.menu_items.find((m) => m.id === id);
-          if (item) {
-            item.is_available = item.is_available ? 0 : 1;
-            saveToDisk();
-          }
-          return { changes: 1 };
-        }
-
-        if (sqlLower.includes('delete from menu_items')) {
-          const [id] = params;
-          store.menu_items = store.menu_items.filter((m) => m.id !== id);
-          saveToDisk();
-          return { changes: 1 };
-        }
-
-        return { changes: 1 };
-      },
-
-      get: (...params: any[]) => {
-        const sqlLower = sql.toLowerCase().trim();
-
-        if (sqlLower.includes('from users where email = ? or phone = ?')) {
-          const [email, phone] = params;
-          return store.users.find((u) => u.email === email || u.phone === phone);
-        }
-
-        if (sqlLower.includes('from users where id = ?')) {
-          const [id] = params;
-          return store.users.find((u) => u.id === id);
-        }
-
-        if (sqlLower.includes('from customer_profiles where user_id = ?')) {
-          const [id] = params;
-          return store.customer_profiles.find((p) => p.user_id === id);
-        }
-
-        if (sqlLower.includes('from driver_profiles where user_id = ?')) {
-          const [id] = params;
-          return store.driver_profiles.find((p) => p.user_id === id);
-        }
-
-        if (sqlLower.includes('from vendor_profiles where user_id = ?')) {
-          const [id] = params;
-          return store.vendor_profiles.find((p) => p.user_id === id);
-        }
-
-        if (sqlLower.includes('from orders where id = ?')) {
-          const [id] = params;
-          return store.orders.find((o) => o.id === id);
-        }
-
-        if (sqlLower.includes('from driver_offers where id = ?')) {
-          const [id] = params;
-          return store.driver_offers.find((o) => o.id === id);
-        }
-
-        if (sqlLower.includes('from users u join driver_profiles dp on u.id = dp.user_id where u.id = ?')) {
-          const [id] = params;
-          const u = store.users.find((user) => user.id === id);
-          const dp = store.driver_profiles.find((p) => p.user_id === id);
-          if (!u) return null;
-          return {
-            id: u.id,
-            name: u.name,
-            phone: u.phone,
-            avatar_url: u.avatar_url,
-            vehicle_type: dp?.vehicle_type || 'Motorbike (150cc)',
-            vehicle_plate: dp?.vehicle_plate || 'GW-4821-24',
-            rating: dp?.rating || 4.95,
-            current_lat: dp?.current_lat || 5.55602,
-            current_lng: dp?.current_lng || -0.1969
-          };
-        }
-
-        if (sqlLower.includes('select count(*) as count from users')) {
-          return { count: store.users.length };
-        }
-
-        if (sqlLower.includes('select count(*) as c from orders where status not in')) {
-          return { c: store.orders.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length };
-        }
-
-        if (sqlLower.includes('select count(*) as c from orders')) {
-          return { c: store.orders.length };
-        }
-
-        if (sqlLower.includes('select sum(total) as r from orders where status = "delivered"')) {
-          const sum = store.orders.filter((o) => o.status === 'delivered').reduce((acc, o) => acc + (o.total || 0), 0);
-          return { r: sum };
-        }
-
-        if (sqlLower.includes('select count(*) as c from driver_profiles where is_online = 1')) {
-          return { c: store.driver_profiles.filter((d) => d.is_online).length };
-        }
-
-        return null;
-      },
-
-      all: (...params: any[]) => {
-        const sqlLower = sql.toLowerCase().trim();
-
-        if (sqlLower.includes('from menu_items')) {
-          return store.menu_items;
-        }
-
-        if (sqlLower.includes('from orders order by created_at desc')) {
-          return store.orders.map((o) => ({ id: o.id }));
-        }
-
-        if (sqlLower.includes('from orders')) {
-          return store.orders;
-        }
-
-        if (sqlLower.includes('from driver_offers where driver_id = ?')) {
-          const [driverId] = params;
-          return store.driver_offers.filter((o) => o.driver_id === driverId && o.status === 'pending');
-        }
-
-        if (sqlLower.includes('from users u join driver_profiles dp on u.id = dp.user_id where u.role = \'driver\' and dp.is_online = 1')) {
-          return store.users
-            .filter((u) => u.role === 'driver')
-            .map((u) => {
-              const dp = store.driver_profiles.find((p) => p.user_id === u.id);
-              return {
-                id: u.id,
-                name: u.name,
-                phone: u.phone,
-                current_lat: dp?.current_lat || 5.55602,
-                current_lng: dp?.current_lng || -0.1969,
-                vehicle_type: dp?.vehicle_type || 'Motorbike (150cc)'
-              };
-            });
-        }
-
-        return [];
-      }
-    };
-  }
-};
-
-export function initDatabase() {
-  if (store.users.length === 0) {
-    seedInitialData();
-  }
-}
-
-function seedInitialData() {
-  const insertUser = db.prepare('INSERT INTO users');
-  const defaultPasswordHash = '$2a$10$7Z2v8B145HjJ1xS0yK9d3.ZgQ4wWwE8lK4mN8pP9qR2sT4uV6wX8y';
-
-  // 1. Customer
-  insertUser.run(
-    'usr_cust_01',
-    'Barnabas Eshun',
-    'barnabas@freshbite.com',
-    '+233501234567',
-    defaultPasswordHash,
-    'customer',
-    'active',
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-  );
-  db.prepare('INSERT INTO customer_profiles').run('usr_cust_01', 'House 14, Oxford Street, Osu, Accra', 'momo', 1);
-
-  // 2. Kitchen Head Chef
-  insertUser.run(
-    'usr_chef_01',
-    'Chef Kwaku Asante',
-    'kwaku@freshbite.com',
-    '+233502345678',
-    defaultPasswordHash,
-    'kitchen',
-    'active',
-    'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?auto=format&fit=crop&w=200&q=80'
-  );
-  db.prepare('INSERT INTO vendor_profiles').run('usr_chef_01', 'Osu Ghost Kitchen Hub', 'Oxford Street, Osu, Accra', 'Chef Kwaku Asante', 15);
-
-  // 3. Driver
-  insertUser.run(
-    'usr_driver_01',
-    'Kwame Mensah',
-    'kwame@freshbite.com',
-    '+233509876543',
-    defaultPasswordHash,
-    'driver',
-    'active',
-    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
-  );
-  db.prepare('INSERT INTO driver_profiles').run(
-    'usr_driver_01',
-    'Motorbike (Yamaha 150cc)',
-    'GW-4821-24',
-    'DVLA-GH-88921',
-    'GHA-7281920-1',
-    '0551234567',
-    4.95,
-    184,
-    185.50,
-    1
-  );
-
-  // 4. Admin
-  insertUser.run(
-    'usr_admin_01',
-    'Barnabas Eshun (Admin)',
-    'admin@freshbite.com',
-    '+233509998877',
-    defaultPasswordHash,
-    'admin',
-    'active',
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80'
-  );
-
-  // Seed initial Menu
-  const insertMenu = db.prepare('INSERT INTO menu_items');
-  const initialProducts = [
-    {
-      id: 'p1',
-      name: 'Artisanal Double Smash Burger',
-      category: 'Burgers',
-      description: 'Two smashed grass-fed prime beef patties, aged cheddar, caramelised onions, pickled gherkins and house secret burger sauce on toasted brioche.',
-      base_price: 68.0,
-      image_url: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80',
-      calories: 780,
-      is_available: 1,
-      sizes_json: JSON.stringify([
-        { id: 's1', name: 'Single Patty', priceModifier: 0 },
-        { id: 's2', name: 'Double Patty', priceModifier: 18 },
-        { id: 's3', name: 'Triple Monster', priceModifier: 32 }
-      ]),
-      addons_json: JSON.stringify([
-        { id: 'a1', name: 'Extra Cheddar Cheese', price: 8 },
-        { id: 'a2', name: 'Crispy Beef Bacon', price: 12 },
-        { id: 'a3', name: 'Grilled Jalapeños', price: 6 },
-        { id: 'a4', name: 'Fried Egg', price: 6 }
-      ])
-    },
-    {
-      id: 'p2',
-      name: 'Smoky Ghanaian Jollof Bowl',
-      category: 'Jollof & Bowls',
-      description: 'Slow-simmered firewood-style jasmine rice infused with rosemary, scotch bonnet, spiced grilled chicken thighs, sweet fried plantains (kelewele) and house shito.',
-      base_price: 52.0,
-      image_url: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80',
-      calories: 620,
-      is_available: 1,
-      sizes_json: JSON.stringify([
-        { id: 's1', name: 'Standard Bowl', priceModifier: 0 },
-        { id: 's2', name: 'Jumbo Hub Feast', priceModifier: 20 }
-      ]),
-      addons_json: JSON.stringify([
-        { id: 'a1', name: 'Extra Kelewele (Fried Plantain)', price: 10 },
-        { id: 'a2', name: 'Grilled Beef Skewer', price: 15 },
-        { id: 'a3', name: 'Coleslaw Pot', price: 6 }
-      ])
-    },
-    {
-      id: 'p3',
-      name: 'Crispy Peri-Peri Chicken Tenders',
-      category: 'Sides & Wings',
-      description: 'Hand-breaded buttermilk chicken tenders glazed in signature medium peri-peri sauce, served with cool garlic herb dipping dip.',
-      base_price: 44.0,
-      image_url: 'https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=600&q=80',
-      calories: 520,
-      is_available: 1,
-      sizes_json: JSON.stringify([
-        { id: 's1', name: '4 Pcs Regular', priceModifier: 0 },
-        { id: 's2', name: '8 Pcs Family Pack', priceModifier: 35 }
-      ]),
-      addons_json: JSON.stringify([
-        { id: 'a1', name: 'Garlic Aioli Dip', price: 5 },
-        { id: 'a2', name: 'Spicy Shito Sauce', price: 5 },
-        { id: 'a3', name: 'Extra Peri-Peri Glaze', price: 6 }
-      ])
-    },
-    {
-      id: 'p4',
-      name: 'Artisan Seasoned Truffle Fries',
-      category: 'Sides & Wings',
-      description: 'Skin-on golden Russet fries tossed in aromatic white truffle oil, sea salt crystals, and freshly grated parmesan parsley.',
-      base_price: 28.0,
-      image_url: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=600&q=80',
-      calories: 410,
-      is_available: 1,
-      sizes_json: JSON.stringify([
-        { id: 's1', name: 'Regular Cup', priceModifier: 0 },
-        { id: 's2', name: 'Large Bucket', priceModifier: 14 }
-      ]),
-      addons_json: JSON.stringify([
-        { id: 'a1', name: 'Melted Cheddar Sauce', price: 8 },
-        { id: 'a2', name: 'Smoked Paprika Dust', price: 3 }
-      ])
-    },
-    {
-      id: 'p5',
-      name: 'Chilled Hibiscus Sobolo Infusion',
-      category: 'Drinks',
-      description: 'Freshly pressed organic hibiscus flowers brewed with spicy ginger roots, cloves, pineapple essence, and cane sugar over ice.',
-      base_price: 18.0,
-      image_url: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80',
-      calories: 140,
-      is_available: 1,
-      sizes_json: JSON.stringify([
-        { id: 's1', name: '500ml Bottle', priceModifier: 0 },
-        { id: 's2', name: '1000ml Flask', priceModifier: 12 }
-      ]),
-      addons_json: JSON.stringify([
-        { id: 'a1', name: 'Extra Ginger Kick', price: 2 },
-        { id: 'a2', name: 'Fresh Mint Leaves', price: 3 }
-      ])
+async function migrate() {
+  if (process.env.DB_SCHEMA) await execScript(`CREATE SCHEMA IF NOT EXISTS ${process.env.DB_SCHEMA}`);
+  await tx(async () => {
+    await run('CREATE TABLE IF NOT EXISTS schema_migrations (id integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
+    const done = new Set((await many('SELECT id FROM schema_migrations')).map((m) => m.id));
+    for (const m of MIGRATIONS) {
+      if (done.has(m.id)) continue;
+      await execScript(m.sql);
+      await run('INSERT INTO schema_migrations (id, name) VALUES ($1, $2)', [m.id, m.name]);
+      console.log(`[Database] Applied migration ${m.id}: ${m.name}`);
     }
-  ];
-
-  for (const p of initialProducts) {
-    insertMenu.run(
-      p.id,
-      p.name,
-      p.category,
-      p.description,
-      p.base_price,
-      p.image_url,
-      p.calories,
-      p.is_available,
-      p.sizes_json,
-      p.addons_json
-    );
+  });
+  for (const c of await many('SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = current_schema()')) {
+    if (!columns.has(c.table_name)) columns.set(c.table_name, new Map());
+    columns.get(c.table_name)!.set(c.column_name, c.data_type);
   }
+}
+
+/** Opens the database and brings its structure up to date, without adding any data. */
+export async function openDatabase() {
+  await connect();
+  await migrate();
+}
+
+export const isEmpty = async () => !(await one('SELECT 1 AS x FROM users LIMIT 1'));
+
+/**
+ * Opens the database. An empty one is filled from the old data file (DATA_DIR/freshbite.json)
+ * if there is one, otherwise with the staff accounts and launch menu.
+ */
+export async function initDatabase() {
+  await openDatabase();
+  await tx(async () => {
+    if (!(await isEmpty())) return;
+    const dataDir = process.env.DATA_DIR || path.join(__dirname, '../../data');
+    const oldFile = path.join(dataDir, 'freshbite.json');
+    if (process.env.NODE_ENV !== 'test' && fs.existsSync(oldFile)) {
+      const report = await importStore(readJsonStore(oldFile));
+      console.log(`[Database] Copied the old data file into Postgres: ${report.summary}. ${oldFile} was left as it was.`);
+      return;
+    }
+    await seedInitialData();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Row helpers. Column names are checked against the real table, never taken on trust.
+// ---------------------------------------------------------------------------
+
+function toParams(table: TableName, row: Record<string, unknown>) {
+  const known = columnsOf(table);
+  const names = Object.keys(row).filter((k) => row[k] !== undefined);
+  const values = names.map((k) => {
+    const type = known.get(k);
+    if (!type) throw new Error(`Unknown column ${table}.${k}`);
+    return type === 'jsonb' && row[k] !== null ? JSON.stringify(row[k]) : row[k];
+  });
+  return { names, values };
+}
+
+export async function insert<T = any>(table: TableName, row: Record<string, unknown>): Promise<T> {
+  const { names, values } = toParams(table, row);
+  const slots = names.map((_, i) => `$${i + 1}`).join(', ');
+  return (await one<T>(`INSERT INTO ${table} (${names.join(', ')}) VALUES (${slots}) RETURNING *`, values))!;
+}
+
+/** Changes one row by its key. Returns it, or undefined if there is no such row. */
+export async function patch<T = any>(table: TableName, key: string, change: Record<string, unknown>): Promise<T | undefined> {
+  const { names, values } = toParams(table, change);
+  const idColumn = columnsOf(table).has('id') ? 'id' : 'user_id';
+  if (!names.length) return one<T>(`SELECT * FROM ${table} WHERE ${idColumn} = $1`, [key]);
+  const set = names.map((n, i) => `${n} = $${i + 2}`).join(', ');
+  return one<T>(`UPDATE ${table} SET ${set} WHERE ${idColumn} = $1 RETURNING *`, [key, ...values]);
+}
+
+export const userRow = (id: string) => one('SELECT * FROM users WHERE id = $1', [id]);
+export const orderRow = (id: string) => one('SELECT * FROM orders WHERE id = $1', [id]);
+export const customerProfileRow = (userId: string) => one('SELECT * FROM customer_profiles WHERE user_id = $1', [userId]);
+export const driverProfileRow = (userId: string) => one('SELECT * FROM driver_profiles WHERE user_id = $1', [userId]);
+
+export const patchUser = (id: string, change: Record<string, unknown>) => patch('users', id, change);
+export const patchCustomerProfile = (id: string, change: Record<string, unknown>) => patch('customer_profiles', id, change);
+export const patchDriverProfile = (id: string, change: Record<string, unknown>) => patch('driver_profiles', id, change);
+export const patchOrder = (id: string, change: Record<string, unknown>) =>
+  patch('orders', id, { updated_at: new Date().toISOString(), ...change });
+
+/** A new password also ends every session made with the old one. */
+export async function savePassword(userId: string, hash: string, status?: string) {
+  await run(
+    'UPDATE users SET password_hash = $2, token_version = coalesce(token_version, 0) + 1, status = coalesce($3::text, status) WHERE id = $1',
+    [userId, hash, status ?? null]
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+export async function getSetting<T>(key: string, fallback: T): Promise<T> {
+  const row = await one('SELECT value FROM settings WHERE key = $1', [key]);
+  return row ? (row.value as T) : fallback;
+}
+
+/** `undefined` clears the setting. */
+export async function setSetting(key: string, value: unknown) {
+  if (value === undefined) await run('DELETE FROM settings WHERE key = $1', [key]);
+  else
+    await run('INSERT INTO settings (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [
+      key,
+      JSON.stringify(value)
+    ]);
+}
+
+// ---------------------------------------------------------------------------
+// Rider money
+// ---------------------------------------------------------------------------
+
+/** Worked out from completed deliveries. Ghana is on UTC, so a UTC day is a local day. */
+export async function driverEarnings(driverId: string, at = Date.now()) {
+  const day = `${new Date(at).toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const row = await one(
+    `SELECT coalesce(sum(amount_ghs) FILTER (WHERE today), 0) AS today,
+            count(*) FILTER (WHERE today) AS deliveries,
+            coalesce(sum(amount_ghs) FILTER (WHERE status = 'owed'), 0) AS owed,
+            coalesce(sum(cash_collected) FILTER (WHERE status = 'owed'), 0) AS cash
+     FROM (SELECT *, created_at >= $2::timestamptz AND created_at < $2::timestamptz + interval '1 day' AS today
+           FROM driver_payouts WHERE driver_id = $1) p`,
+    [driverId, day]
+  );
+  return { today: row.today, deliveriesToday: row.deliveries, owed: row.owed, cashHeld: row.cash };
+}
+
+/** Ops paid the rider and collected the cash: close everything open. */
+export async function settleDriver(driverId: string, by: string) {
+  await run(`UPDATE driver_payouts SET status = 'paid', paid_at = now(), paid_by = $2 WHERE driver_id = $1 AND status = 'owed'`, [driverId, by]);
+}
+
+// ---------------------------------------------------------------------------
+// Privacy, health and export
+// ---------------------------------------------------------------------------
+
+/** Past orders stay for the books, without anything that says whose they were. */
+export async function anonymiseOrders(customerId: string) {
+  await run(
+    `UPDATE orders SET
+       customer_id = 'deleted', customer_name = 'Deleted customer', customer_phone = '',
+       delivery_address_json = '{"street":"Removed","city":"Accra"}', special_instructions = '',
+       recipient_json = NULL, client_request_id = NULL,
+       items_json = (SELECT coalesce(jsonb_agg(i - 'specialInstructions' ORDER BY n), '[]') FROM jsonb_array_elements(items_json) WITH ORDINALITY AS t(i, n))
+     WHERE customer_id = $1`,
+    [customerId]
+  );
+}
+
+/** Shown by the health check and the admin settings screen. Never throws and never hangs. */
+export async function storageStatus() {
+  const started = Date.now();
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const size = await Promise.race([
+      one('SELECT pg_database_size(current_database()) AS bytes'),
+      new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('No answer within 3 seconds')), 3000)))
+    ]);
+    return { ok: true, engine: engineKind(), sizeMb: Math.round((size.bytes / 1048576) * 10) / 10, responseMs: Date.now() - started };
+  } catch (err: any) {
+    console.error('[Database] Health check failed:', err.message);
+    return { ok: false, engine: engineKind(), sizeMb: 0, responseMs: Date.now() - started };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Everything except password hashes, for an off-site copy. `npm run import-json` reads it back. */
+export async function exportStore() {
+  return tx(async () => {
+    const out: Record<string, unknown> = {};
+    for (const t of TABLES) out[t] = await many(`SELECT * FROM ${t}`);
+    out.users = (out.users as any[]).map(({ password_hash: _omit, ...u }) => u);
+    out.settings = Object.fromEntries((await many('SELECT key, value FROM settings')).map((s) => [s.key, s.value]));
+    return out;
+  });
 }

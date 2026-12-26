@@ -2,17 +2,39 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍔</text></svg>" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>FreshBite • Food Delivery</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <meta name="theme-color" content="#06C167" />
-    <meta name="description" content="FreshBite Delivery App - Premium Food Delivery in Accra, Ghana" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>FreshBite • Food Delivery in Accra</title>
+    <meta name="description" content="Order chef-made burgers, wraps and bowls from FreshBite's Osu ghost kitchen. Pay with MTN MoMo, track your rider live across Accra." />
+
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <meta name="theme-color" content="#FBFBFC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="FreshBite" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <!-- Social link previews (WhatsApp, X, etc.) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="FreshBite • Food Delivery in Accra" />
+    <meta property="og:description" content="Chef-made food from our Osu ghost kitchen, delivered in 20–30 minutes. Pay with MoMo." />
+    <meta property="og:image" content="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=1200&h=630&q=80" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-zinc-950 text-zinc-900 antialiased select-none overflow-x-hidden min-h-screen">
+  <body class="bg-zinc-950 text-zinc-900 antialiased overflow-hidden">
     <div id="root"></div>
+    <noscript>
+      <p style="font-family: system-ui; padding: 24px; color: #fff">FreshBite needs JavaScript enabled to take your order.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
